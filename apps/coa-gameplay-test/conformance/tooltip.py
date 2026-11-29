@@ -48,9 +48,11 @@ PERIOD_PROBE_FACTOR = 2
 PERIODIC_TOTAL_LETTERS = 'oO'
 PERIODIC_AT_APPLY_ATTRIBUTE_EX5 = 0x200
 DEFAULT_PERIOD_MS = 5000
+DESCRIPTION = 'Description[enUS]'
 
 COLOR_CODE = re.compile(r'\|[cC][0-9a-fA-F]{8}|\|[rR]')
 EXTENSION_MARKUP = re.compile(r'@+[^@]*@?')
+EXTENSION_BLOCK = re.compile(r'@ext:(?P<body>(?:(?!:ext@).)*):ext@', re.DOTALL)
 SPELL_MARKUP = re.compile(r'@s:(?P<spell>\d+):(?P<flags>-?\d+)@')
 TOKEN_SPELL = re.compile(r'\$(\d+)')
 SPELL_TOKEN = re.compile(r'(?P<spell>\d*)(?P<letter>[A-Za-z])(?P<digit>[1-9]?)')
@@ -563,6 +565,13 @@ class Tooltip:
                     unreadable += expanded.unreadable
                     position = markup.end()
                     continue
+                block = EXTENSION_BLOCK.match(description, position)
+                if block and SPELL_MARKUP.search(block.group('body')):
+                    expanded = self.extension_block(block)
+                    values += expanded.values
+                    unreadable += expanded.unreadable
+                    position = block.end()
+                    continue
                 end = EXTENSION_MARKUP.match(description, position).end()
                 unreadable.append(description[position:end])
                 position = end
@@ -578,6 +587,17 @@ class Tooltip:
         nested = Tooltip(self.records, spell_id, self.caster, self.expanding)
         readout = nested.read(self.records.field('Spell', spell_id, 'Description[enUS]'))
         return Readout([referenced(value, spell_id) for value in readout.values], readout.unreadable)
+
+    def extension_block(self, block: re.Match) -> Readout:
+        values, unreadable = [], []
+        for markup in SPELL_MARKUP.finditer(block.group('body')):
+            expanded = self.expansion(markup)
+            values += expanded.values
+            unreadable += expanded.unreadable
+        rest = SPELL_MARKUP.sub('', block.group('body'))
+        if rest.strip():
+            unreadable.append(f'@ext:{rest}:ext@')
+        return Readout(values, unreadable)
 
     def token(self, text: str, start: int) -> tuple[int, Displayed | Unreadable | None]:
         position = start + 1
@@ -696,8 +716,17 @@ class ExpressionParser:
         self.tooltip = tooltip
         self.tokens = tokens
         self.position = 0
-        self.effect_index = None
+        self.first_effect_index = None
+        self.effect_indices: set[int] = set()
         self.spell_id = None
+
+    @property
+    def effect_index(self) -> int | None:
+        if len(self.effect_indices) > 1:
+            return None
+        if len(self.effect_indices) == 1:
+            return next(iter(self.effect_indices))
+        return self.first_effect_index
 
     def peek(self) -> str | None:
         if self.position < len(self.tokens):
@@ -749,9 +778,13 @@ class ExpressionParser:
         if token.group('name') and not token.group('spell') and token.group('name') in EXPRESSION_FUNCTIONS:
             return self.function(token.group('name'))
         if token.group('name'):
-            value, effect_index, spell_id = self.tooltip.math_variable(token.group('spell'), token.group('name'))
-            if self.effect_index is None:
-                self.effect_index = effect_index
+            name = token.group('name')
+            value, effect_index, spell_id = self.tooltip.math_variable(token.group('spell'), name)
+            if effect_index is not None:
+                if self.first_effect_index is None:
+                    self.first_effect_index = effect_index
+                if name[:-1] != 'ppl':
+                    self.effect_indices.add(effect_index)
             if self.spell_id is None:
                 self.spell_id = spell_id
             return value
@@ -829,9 +862,14 @@ def conditional_bounds(text: str, start: int) -> tuple[int, int, int, int, int, 
 
 
 def period_reading(records: Records, spell_id: int, caster: CasterStats, shown: Displayed, effect: int,
-                   period_spell: int | None = None) -> str:
+                   period_spell: int | None = None, ordinal: int | None = None) -> str:
     def reread(duration_factor: int, amplitude_factor: int) -> float:
         scaled = ScaledPeriod(records.dbc, period_spell or spell_id, effect, duration_factor, amplitude_factor)
+        if ordinal is not None:
+            values = Tooltip(scaled, spell_id, caster).read(records.field('Spell', spell_id, DESCRIPTION)).values
+            if ordinal >= len(values) or values[ordinal].text != shown.text:
+                raise Unreadable(f'{shown.text} is unreadable with a scaled duration or period')
+            return values[ordinal].value
         values = Tooltip(scaled, spell_id, caster).read(shown.text).values
         if len(values) != 1:
             raise Unreadable(f'{shown.text} is unreadable with a scaled duration or period')
