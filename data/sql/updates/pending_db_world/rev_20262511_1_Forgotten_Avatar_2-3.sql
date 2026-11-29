@@ -25,9 +25,9 @@ DELETE FROM `gameobject_template_addon` WHERE `entry` = 501006;
 INSERT INTO `gameobject_template_addon` (`entry`, `faction`, `flags`, `mingold`, `maxgold`) VALUES
 (501006, 35, 0, 0, 0);
 
-DELETE FROM `creature` WHERE `guid` = 12101037;
+DELETE FROM `creature` WHERE `guid` = 12150017;
 INSERT INTO `creature` (`guid`, `id`, `map`, `zoneId`, `areaId`, `spawnMask`, `phaseMask`, `equipment_id`, `position_x`, `position_y`, `position_z`, `orientation`, `spawntimesecs`, `wander_distance`, `currentwaypoint`, `curhealth`, `curmana`, `MovementType`, `npcflag`, `unit_flags`, `dynamicflags`, `ScriptName`, `VerifiedBuild`, `CreateObject`, `Comment`) VALUES
-(12101037, 501004, 0, 0, 0, 1, 1, 0, -10847.7666, -1680.1454, 148.9, 3.240507, 300, 0, 0, 1, 0, 0, 0, 0, 0, '', NULL, 0, 'Forgotten Avatar');
+(12150017, 501004, 0, 0, 0, 1, 1, 0, -10847.7666, -1680.1454, 148.9, 3.240507, 300, 0, 0, 1, 0, 0, 0, 0, 0, '', NULL, 0, 'Forgotten Avatar');
 
 DELETE FROM `gameobject` WHERE `guid` = 12101055;
 INSERT INTO `gameobject` (`guid`, `id`, `map`, `zoneId`, `areaId`, `spawnMask`, `phaseMask`, `position_x`, `position_y`, `position_z`, `orientation`, `rotation0`, `rotation1`, `rotation2`, `rotation3`, `spawntimesecs`, `animprogress`, `state`, `ScriptName`, `VerifiedBuild`, `Comment`) VALUES

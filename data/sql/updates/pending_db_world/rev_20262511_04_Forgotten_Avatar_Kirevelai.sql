@@ -27,6 +27,6 @@ INSERT INTO `smart_scripts` (`entryorguid`, `source_type`, `id`, `link`, `event_
 (501008, 0, 4, 0, 6, 0, 100, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 'Kire''velai - On Death - Say Line 1'),
 (501008, 0, 5, 0, 1, 0, 100, 0, 0, 0, 5000, 5000, 0, 0, 3, 0, 11815, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 'Kire''velai - Out of Combat - Morph to Female Model 11815');
 
-DELETE FROM `creature` WHERE `guid` = 12101038;
+DELETE FROM `creature` WHERE `guid` = 12150016;
 INSERT INTO `creature` (`guid`, `id`, `map`, `zoneId`, `areaId`, `spawnMask`, `phaseMask`, `equipment_id`, `position_x`, `position_y`, `position_z`, `orientation`, `spawntimesecs`, `wander_distance`, `currentwaypoint`, `curhealth`, `curmana`, `MovementType`, `npcflag`, `unit_flags`, `dynamicflags`, `ScriptName`, `VerifiedBuild`, `CreateObject`, `Comment`) VALUES
-(12101038, 501008, 0, 0, 0, 1, 1, 0, -10956.8305, -1655.8936, 184.11, 5.758234, 300, 0, 0, 1, 0, 0, 0, 0, 0, '', NULL, 0, 'Kire''velai (Forgotten Avatar final guardian)');
+(12150016, 501008, 0, 0, 0, 1, 1, 0, -10956.8305, -1655.8936, 184.11, 5.758234, 300, 0, 0, 1, 0, 0, 0, 0, 0, '', NULL, 0, 'Kire''velai (Forgotten Avatar final guardian)');
