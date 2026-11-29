@@ -39,6 +39,10 @@ TRAINER_INSERT_SELECT = re.compile(
     r'(?is)^(INSERT\s+(?:IGNORE\s+)?INTO|REPLACE\s+INTO)\s+`?trainer_spell`?'
     r'\s*(?:\(([^)]*)\)\s*)?SELECT\s+(?:DISTINCT\s+)?(.*?)\s+FROM\s+`?trainer_spell`?'
     r'(?:\s+WHERE\s+(.*?))?(?:\s+LIMIT\s+(\d+))?\s*$')
+TRAINER_STAGED_VALUES = re.compile(r'(?is)^(?:INSERT|REPLACE)\s+INTO\s+`?(\w+)`?'
+                                   r'\s*(?:\(([^)]*)\)\s*)?VALUES\b(.*)$')
+TRAINER_STAGED_COPY = re.compile(r'(?is)^(INSERT\s+(?:IGNORE\s+)?INTO|REPLACE\s+INTO)\s+`?trainer_spell`?'
+                                 r'\s*\(([^)]*)\)\s*SELECT\s+(.*?)\s+FROM\s+`?(\w+)`?\s*$')
 TRAINER_UPDATE = re.compile(r'(?is)^UPDATE\s+`?trainer_spell`?\s+SET\s+(.*?)(?:\s+WHERE\s+(.*))?$')
 TRAINER_ASSIGNMENT = re.compile(r'^\s*`?([A-Za-z_][A-Za-z0-9_]*)`?\s*=\s*(-?\d+)\s*$')
 SPELL_FIELDS = ['SpellName[enUS]', 'Rank[enUS]', 'Description[enUS]', 'Attributes']
@@ -393,6 +397,7 @@ def trainer_spells(root: Path = REPOSITORY, required: bool = False) -> dict[int,
         text = path.read_text(encoding='utf-8', errors='replace')
         if 'trainer_spell' not in text.lower():
             continue
+        staged: dict[str, list[tuple[str | None, str]]] = {}
         for statement in sql_statements(text):
             if 'trainer_spell' not in statement.lower():
                 continue
@@ -405,6 +410,19 @@ def trainer_spells(root: Path = REPOSITORY, required: bool = False) -> dict[int,
                 if inserted:
                     ignore = 'ignore' in inserted.group(1).lower()
                     apply_trainer_insert(active, inserted.group(2), inserted.group(3), ignore=ignore)
+                    continue
+                filled = TRAINER_STAGED_VALUES.match(statement)
+                if filled:
+                    staged.setdefault(filled.group(1).lower(), []).append((filled.group(2), filled.group(3)))
+                    continue
+                copied = TRAINER_STAGED_COPY.match(statement)
+                if copied and copied.group(4).lower() in staged:
+                    names = [[part.strip(' `\r\n\t') for part in copied.group(index).split(',')] for index in (2, 3)]
+                    if names[0] != names[1]:
+                        raise ExtraSpellsError('unsupported trainer_spell staging copy')
+                    ignore = 'ignore' in copied.group(1).lower()
+                    for columns_text, values_text in staged[copied.group(4).lower()]:
+                        apply_trainer_insert(active, columns_text, values_text, ignore=ignore)
                     continue
                 inserted_select = TRAINER_INSERT_SELECT.match(statement)
                 if inserted_select:

@@ -82,7 +82,6 @@ void AddSC_broken_racials();
 void AddSC_titan_aegis();
 void AddSC_CoABossLeash();
 void AddSC_kyrian_hover();
-void AddSC_titan_aegis();
 void AddSC_gilgoblin_racials();
 void AddSC_snagtooth_racials();
 void AddSC_kyrian_racials();
@@ -962,7 +961,6 @@ void AddCoAScripts()
     AddSC_titan_aegis();
     AddSC_CoABossLeash();
     AddSC_kyrian_hover();
-    AddSC_titan_aegis();
     AddSC_gilgoblin_racials();
     AddSC_snagtooth_racials();
     AddSC_kyrian_racials();

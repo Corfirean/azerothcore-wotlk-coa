@@ -216,6 +216,22 @@ class SourceParsersTest(unittest.TestCase):
             with self.assertRaises(ExtraSpellsError):
                 trainer_spells(bad_root)
 
+    def test_trainer_sql_replay_follows_a_staging_table_filled_in_the_same_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = write_source_tree(
+                Path(tmp),
+                pending_world={
+                    '2026_02_04_00_world.sql': (
+                        'REPLACE INTO `staged_trainer_spell_add` VALUES (900024, 3010, 0, 0, 0, 0, 0, 0, 18, 0);\n'
+                        'REPLACE INTO `trainer_spell` (`TrainerId`, `SpellId`, `MoneyCost`, `ReqSkillLine`, '
+                        '`ReqSkillRank`, `ReqAbility1`, `ReqAbility2`, `ReqAbility3`, `ReqLevel`, `VerifiedBuild`) '
+                        'SELECT `TrainerId`, `SpellId`, `MoneyCost`, `ReqSkillLine`, `ReqSkillRank`, `ReqAbility1`, '
+                        '`ReqAbility2`, `ReqAbility3`, `ReqLevel`, `VerifiedBuild` FROM `staged_trainer_spell_add`;\n'
+                    ),
+                },
+            )
+            self.assertEqual(trainer_spells(root), {24: {3010: 18}})
+
     def test_importing_class_map_does_not_import_classes_module(self):
         script = (
             f'import sys; sys.path.insert(0, {str(HERE)!r}); '
