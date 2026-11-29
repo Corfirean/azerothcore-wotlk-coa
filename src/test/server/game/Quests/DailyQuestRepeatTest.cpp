@@ -20,10 +20,27 @@
 #include "QuestDef.h"
 #include "ScriptDefines/PlayerScript.h"
 #include "IntegrationTestFixture.h"
+#include <algorithm>
 #include <array>
+#include <vector>
 
 namespace
 {
+// GetQuestTemplate reads a private cache that only loading the quests fills; an explicit instantiation may name it.
+struct QuestCacheTag
+{
+    using Type = std::vector<Quest*> ObjectMgr::*;
+    friend Type Member(QuestCacheTag);
+};
+
+template <typename Tag, typename Tag::Type Pointer>
+struct ExposeMember
+{
+    friend typename Tag::Type Member(Tag) { return Pointer; }
+};
+
+template struct ExposeMember<QuestCacheTag, &ObjectMgr::_questTemplatesFast>;
+
 constexpr uint32 DailyQuestId = 99991;
 constexpr uint32 SiblingQuestId = 99992;
 constexpr int32 ExclusiveGroupId = 99993;
@@ -65,6 +82,10 @@ protected:
         player = CreateTestPlayer();
         QuestTemplates().emplace(DailyQuestId, &daily);
         QuestTemplates().emplace(SiblingQuestId, &sibling);
+        previousCache = QuestCache();
+        QuestCache().resize(std::max<std::size_t>(previousCache.size(), SiblingQuestId + 1), nullptr);
+        QuestCache()[DailyQuestId] = &daily;
+        QuestCache()[SiblingQuestId] = &sibling;
         sObjectMgr->mExclusiveQuestGroups.emplace(ExclusiveGroupId, DailyQuestId);
         sObjectMgr->mExclusiveQuestGroups.emplace(ExclusiveGroupId, SiblingQuestId);
     }
@@ -75,6 +96,7 @@ protected:
         sObjectMgr->mExclusiveQuestGroups.erase(ExclusiveGroupId);
         QuestTemplates().erase(DailyQuestId);
         QuestTemplates().erase(SiblingQuestId);
+        QuestCache() = previousCache;
         IntegrationTestFixture::TearDown();
     }
 
@@ -83,6 +105,12 @@ protected:
         return const_cast<ObjectMgr::QuestMap&>(sObjectMgr->GetQuestTemplates());
     }
 
+    static std::vector<Quest*>& QuestCache()
+    {
+        return (*sObjectMgr).*Member(QuestCacheTag{});
+    }
+
+    std::vector<Quest*> previousCache;
     std::array<::Field, 106> emptyQuestRecord;
     DailyQuest daily{emptyQuestRecord.data(), DailyQuestId};
     DailyQuest sibling{emptyQuestRecord.data(), SiblingQuestId};
