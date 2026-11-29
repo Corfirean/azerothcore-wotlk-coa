@@ -1082,6 +1082,7 @@ public:
         double const total = double(damage) * view.DamageDealtToPool + remainder->Value;
         uint32 const whole = uint32(total);
         remainder->Value = total - whole;
+        LocalLevelScaling::NotePoolConversion(attacker, victim, damage, whole);
         return whole;
     }
 
