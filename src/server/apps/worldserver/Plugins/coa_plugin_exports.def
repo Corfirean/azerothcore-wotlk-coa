@@ -124,6 +124,8 @@ EXPORTS
     ??6@YAAEAVByteBuffer@@AEAV0@AEBVObjectGuid@@@Z
     ??6@YAAEAVByteBuffer@@AEAV0@AEBVPackedGuid@@@Z
     ??8Position@@QEBA_NAEBU0@@Z
+    ?CreateNavMeshQuery@MMapMgr@MMAP@@SA?AV?$unique_ptr@VdtNavMeshQuery@@UNavMeshQueryDeleter@MMAP@@@std@@PEAVdtNavMesh@@@Z
+    ?GetVendorItemCurrentCount@Creature@@QEAAIPEBUVendorItem@@@Z
     ??RAuctionSorter@@QEBA_NPEBUSearchableAuctionEntry@@0@Z
     ?AIM_Initialize@Creature@@QEAA_NPEAVCreatureAI@@@Z
     ?AbandonQuest@Player@@QEAAXI@Z
@@ -1163,7 +1165,7 @@ EXPORTS
     ?OnPlayerCanSellItem@ScriptMgr@@QEAA_NPEAVPlayer@@PEAVItem@@PEAVCreature@@@Z
     ?OnPlayerCanTakeQuest@ScriptMgr@@QEAA_NPEBVPlayer@@PEBVQuest@@@Z
     ?OnPlayerGetGameModeMask@ScriptMgr@@QEAA?AV?$optional@I@std@@PEBVPlayer@@@Z
-    ?OnPlayerGiveXP@ScriptMgr@@QEAAXPEAVPlayer@@AEAIPEAVUnit@@E@Z
+    ?OnPlayerGiveXP@ScriptMgr@@QEAAXPEAVPlayer@@AEAIPEAVUnit@@EN@Z
     ?OnPlayerJoinArena@ScriptMgr@@QEAAXPEAVPlayer@@@Z
     ?OnPlayerJoinBG@ScriptMgr@@QEAAXPEAVPlayer@@@Z
     ?OnPlayerLootItem@ScriptMgr@@QEAAXPEAVPlayer@@PEAVItem@@IVObjectGuid@@@Z
@@ -1276,7 +1278,7 @@ EXPORTS
     ?SatisfyQuestBreadcrumb@Player@@QEBA_NPEBVQuest@@_N@Z
     ?SatisfyQuestClass@Player@@QEBA_NPEBVQuest@@_N@Z
     ?SatisfyQuestConditions@Player@@QEAA_NPEBVQuest@@_N@Z
-    ?SatisfyQuestDay@Player@@QEBA_NPEBVQuest@@_N@Z
+    ?SatisfyQuestDay@Player@@QEBA_NPEBVQuest@@_N1@Z
     ?SatisfyQuestExclusiveGroup@Player@@QEBA_NPEBVQuest@@_N@Z
     ?SatisfyQuestLevel@Player@@QEBA_NPEBVQuest@@_N@Z
     ?SatisfyQuestLog@Player@@QEAA_N_N@Z
@@ -1636,6 +1638,7 @@ EXPORTS
     ?findDistanceToWall@dtNavMeshQuery@@QEBAI_KPEBMMPEBVdtQueryFilter@@PEAM33@Z
     ?findNearestPoly@dtNavMeshQuery@@QEBAIPEBM0PEBVdtQueryFilter@@PEA_KPEAM@Z
     ?findPath@dtNavMeshQuery@@QEBAI_K0PEBM1PEBVdtQueryFilter@@PEA_KPEAHH@Z
+    ?findPolysAroundCircle@dtNavMeshQuery@@QEBAI_KPEBMMPEBVdtQueryFilter@@PEA_K3PEAMPEAHH@Z
     ?findStraightPath@dtNavMeshQuery@@QEBAIPEBM0PEB_KHPEAMPEAEPEA_KPEAHHH@Z
     ?forTeam@ChannelMgr@@SAPEAV1@W4TeamId@@@Z
     ?fromAxisAngleRotation@Quat@G3D@@SA?AV12@AEBVVector3@2@M@Z
@@ -1643,6 +1646,7 @@ EXPORTS
     ?getAttackerForHelper@Unit@@QEBAPEAV1@XZ
     ?getCost@dtQueryFilter@@UEBAMPEBM0_KPEBUdtMeshTile@@PEBUdtPoly@@123123@Z
     ?getCost@dtQueryFilterExt@@UEBAMPEBM0_KPEBUdtMeshTile@@PEBUdtPoly@@123123@Z
+    ?getHeight@StaticVMapCollisionData@@QEBAMMMMM@Z
     ?getLoot@Roll@@QEAAPEAULoot@@XZ
     ?getOffMeshConnectionPolyEndPoints@dtNavMesh@@QEBAI_K0PEAM1@Z
     ?getPolyHeight@dtNavMeshQuery@@QEBAI_KPEBMPEAM@Z
@@ -1694,6 +1698,7 @@ EXPORTS
     ?passFilter@dtQueryFilter@@UEBA_N_KPEBUdtMeshTile@@PEBUdtPoly@@@Z
     ?passFilter@dtQueryFilterExt@@UEBA_N_KPEBUdtMeshTile@@PEBUdtPoly@@@Z
     ?prepare@Spell@@QEAA?AW4SpellCastResult@@PEBVSpellCastTargets@@PEBVAuraEffect@@@Z
+    ?queryPolygons@dtNavMeshQuery@@QEBAIPEBM0PEBVdtQueryFilter@@PEA_KPEAHH@Z
     ?raycast@dtNavMeshQuery@@QEBAI_KPEBM1PEBVdtQueryFilter@@PEAM3PEA_KPEAHH@Z
     ?removeActionButton@Player@@QEAAXE@Z
     ?removeSpell@Player@@QEAAXIE_N@Z
@@ -1715,3 +1720,4 @@ EXPORTS
     ?CompanionSkins@CompanionLooting@Ascension@@YA_NPEBVPlayer@@@Z
     ?LootRadius@CompanionLooting@Ascension@@YAMPEBVPlayer@@@Z
     ?SkinningRadius@CompanionLooting@Ascension@@YAMPEBVPlayer@@@Z
+    ?zero@Vector3@G3D@@SAAEBV12@XZ
