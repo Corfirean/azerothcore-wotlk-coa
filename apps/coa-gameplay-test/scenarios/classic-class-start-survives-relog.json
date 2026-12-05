@@ -1,0 +1,455 @@
+{
+  "schema": 1,
+  "name": "Classic classes: level 1 spells and default action bars survive a relog",
+  "contract": "The spells granted at character creation to the classic classes (Auto Shot, Primal Strike, the Warrior and Paladin passives and the spells of the default action bars) are saved with the character and still known, and the default action bar buttons still in place, after the character is saved and logged in again. Race and class combinations that the stock data had no bar for (a Human Hunter) get the class buttons.",
+  "timeout_ms": 120000,
+  "players": [
+    {
+      "id": "h_human",
+      "race": 1,
+      "class": 3,
+      "level": 1
+    },
+    {
+      "id": "mage",
+      "race": 1,
+      "class": 8,
+      "level": 1
+    },
+    {
+      "id": "warrior",
+      "race": 1,
+      "class": 1,
+      "level": 1
+    },
+    {
+      "id": "paladin",
+      "race": 1,
+      "class": 2,
+      "level": 1
+    },
+    {
+      "id": "priest",
+      "race": 1,
+      "class": 5,
+      "level": 1
+    },
+    {
+      "id": "rogue",
+      "race": 1,
+      "class": 4,
+      "level": 1
+    },
+    {
+      "id": "shaman",
+      "race": 2,
+      "class": 7,
+      "level": 1
+    },
+    {
+      "id": "druid",
+      "race": 4,
+      "class": 11,
+      "level": 1
+    }
+  ],
+  "steps": [
+    {
+      "action": "wait",
+      "label": "Let spawn AI settle",
+      "ms": 3000
+    },
+    {
+      "action": "assert",
+      "label": "h_human knows 75 after creation",
+      "actor": "h_human",
+      "metric": "knows_spell",
+      "spell": 75,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "h_human knows 1102973 after creation",
+      "actor": "h_human",
+      "metric": "knows_spell",
+      "spell": 1102973,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "mage knows 1100133 after creation",
+      "actor": "mage",
+      "metric": "knows_spell",
+      "spell": 1100133,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "mage knows 1100168 after creation",
+      "actor": "mage",
+      "metric": "knows_spell",
+      "spell": 1100168,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "warrior knows 1100078 after creation",
+      "actor": "warrior",
+      "metric": "knows_spell",
+      "spell": 1100078,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "warrior knows 1145471 after creation",
+      "actor": "warrior",
+      "metric": "knows_spell",
+      "spell": 1145471,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "paladin knows 1100635 after creation",
+      "actor": "paladin",
+      "metric": "knows_spell",
+      "spell": 1100635,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "paladin knows 1121084 after creation",
+      "actor": "paladin",
+      "metric": "knows_spell",
+      "spell": 1121084,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "paladin knows 1160091 after creation",
+      "actor": "paladin",
+      "metric": "knows_spell",
+      "spell": 1160091,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "priest knows 1100585 after creation",
+      "actor": "priest",
+      "metric": "knows_spell",
+      "spell": 1100585,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "priest knows 2050 after creation",
+      "actor": "priest",
+      "metric": "knows_spell",
+      "spell": 2050,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "rogue knows 1101752 after creation",
+      "actor": "rogue",
+      "metric": "knows_spell",
+      "spell": 1101752,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "rogue knows 1102098 after creation",
+      "actor": "rogue",
+      "metric": "knows_spell",
+      "spell": 1102098,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "shaman knows 1100403 after creation",
+      "actor": "shaman",
+      "metric": "knows_spell",
+      "spell": 1100403,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "shaman knows 1100331 after creation",
+      "actor": "shaman",
+      "metric": "knows_spell",
+      "spell": 1100331,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "shaman knows 1117365 after creation",
+      "actor": "shaman",
+      "metric": "knows_spell",
+      "spell": 1117365,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "druid knows 1105176 after creation",
+      "actor": "druid",
+      "metric": "knows_spell",
+      "spell": 1105176,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "druid knows 1105185 after creation",
+      "actor": "druid",
+      "metric": "knows_spell",
+      "spell": 1105185,
+      "equals": 1
+    },
+    {
+      "action": "relog",
+      "label": "Save and log h_human out and in",
+      "actor": "h_human"
+    },
+    {
+      "action": "relog",
+      "label": "Save and log mage out and in",
+      "actor": "mage"
+    },
+    {
+      "action": "relog",
+      "label": "Save and log warrior out and in",
+      "actor": "warrior"
+    },
+    {
+      "action": "relog",
+      "label": "Save and log paladin out and in",
+      "actor": "paladin"
+    },
+    {
+      "action": "relog",
+      "label": "Save and log priest out and in",
+      "actor": "priest"
+    },
+    {
+      "action": "relog",
+      "label": "Save and log rogue out and in",
+      "actor": "rogue"
+    },
+    {
+      "action": "relog",
+      "label": "Save and log shaman out and in",
+      "actor": "shaman"
+    },
+    {
+      "action": "relog",
+      "label": "Save and log druid out and in",
+      "actor": "druid"
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: h_human still knows 75 after a relog (issue 246: spells were unlearned)",
+      "actor": "h_human",
+      "metric": "knows_spell",
+      "spell": 75,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: h_human still knows 1102973 after a relog (issue 246: spells were unlearned)",
+      "actor": "h_human",
+      "metric": "knows_spell",
+      "spell": 1102973,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: mage still knows 1100133 after a relog (issue 246: spells were unlearned)",
+      "actor": "mage",
+      "metric": "knows_spell",
+      "spell": 1100133,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: mage still knows 1100168 after a relog (issue 246: spells were unlearned)",
+      "actor": "mage",
+      "metric": "knows_spell",
+      "spell": 1100168,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: warrior still knows 1100078 after a relog (issue 246: spells were unlearned)",
+      "actor": "warrior",
+      "metric": "knows_spell",
+      "spell": 1100078,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: warrior still knows 1145471 after a relog (issue 246: spells were unlearned)",
+      "actor": "warrior",
+      "metric": "knows_spell",
+      "spell": 1145471,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: paladin still knows 1100635 after a relog (issue 246: spells were unlearned)",
+      "actor": "paladin",
+      "metric": "knows_spell",
+      "spell": 1100635,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: paladin still knows 1121084 after a relog (issue 246: spells were unlearned)",
+      "actor": "paladin",
+      "metric": "knows_spell",
+      "spell": 1121084,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: paladin still knows 1160091 after a relog (issue 246: spells were unlearned)",
+      "actor": "paladin",
+      "metric": "knows_spell",
+      "spell": 1160091,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: priest still knows 1100585 after a relog (issue 246: spells were unlearned)",
+      "actor": "priest",
+      "metric": "knows_spell",
+      "spell": 1100585,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: priest still knows 2050 after a relog (issue 246: spells were unlearned)",
+      "actor": "priest",
+      "metric": "knows_spell",
+      "spell": 2050,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: rogue still knows 1101752 after a relog (issue 246: spells were unlearned)",
+      "actor": "rogue",
+      "metric": "knows_spell",
+      "spell": 1101752,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: rogue still knows 1102098 after a relog (issue 246: spells were unlearned)",
+      "actor": "rogue",
+      "metric": "knows_spell",
+      "spell": 1102098,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: shaman still knows 1100403 after a relog (issue 246: spells were unlearned)",
+      "actor": "shaman",
+      "metric": "knows_spell",
+      "spell": 1100403,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: shaman still knows 1100331 after a relog (issue 246: spells were unlearned)",
+      "actor": "shaman",
+      "metric": "knows_spell",
+      "spell": 1100331,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: shaman still knows 1117365 after a relog (issue 246: spells were unlearned)",
+      "actor": "shaman",
+      "metric": "knows_spell",
+      "spell": 1117365,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: druid still knows 1105176 after a relog (issue 246: spells were unlearned)",
+      "actor": "druid",
+      "metric": "knows_spell",
+      "spell": 1105176,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: druid still knows 1105185 after a relog (issue 246: spells were unlearned)",
+      "actor": "druid",
+      "metric": "knows_spell",
+      "spell": 1105185,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: h_human keeps spell 1102973 on button 1 after a relog",
+      "actor": "h_human",
+      "metric": "action_button",
+      "button": 1,
+      "equals": 1102973
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: h_human keeps spell 75 on button 2 after a relog",
+      "actor": "h_human",
+      "metric": "action_button",
+      "button": 2,
+      "equals": 75
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: mage keeps spell 1100133 on button 0 after a relog",
+      "actor": "mage",
+      "metric": "action_button",
+      "button": 0,
+      "equals": 1100133
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: mage keeps spell 1100168 on button 1 after a relog",
+      "actor": "mage",
+      "metric": "action_button",
+      "button": 1,
+      "equals": 1100168
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: paladin keeps spell 1121084 on button 1 after a relog",
+      "actor": "paladin",
+      "metric": "action_button",
+      "button": 1,
+      "equals": 1121084
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: paladin keeps spell 1100635 on button 2 after a relog",
+      "actor": "paladin",
+      "metric": "action_button",
+      "button": 2,
+      "equals": 1100635
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: shaman keeps spell 1100403 on button 1 after a relog",
+      "actor": "shaman",
+      "metric": "action_button",
+      "button": 1,
+      "equals": 1100403
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: druid keeps spell 1105176 on button 0 after a relog",
+      "actor": "druid",
+      "metric": "action_button",
+      "button": 0,
+      "equals": 1105176
+    }
+  ]
+}
