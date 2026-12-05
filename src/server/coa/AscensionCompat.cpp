@@ -676,6 +676,24 @@ std::vector<AddedVanityRow> LoadAddedVanityRows()
   return rows;
 }
 
+WorldPacket BuildVanityItemAddonPacket(uint32 itemId, ItemTemplate const& item, uint32 creatureId)
+{
+  constexpr uint32 VanityItemAddonFlags = 0x800000;
+  constexpr uint32 VanityItemAddonUnusedFields = 7;
+  WorldPacket addon(SMSG_PATCH_ITEM_ADDON, 18 * sizeof(uint32) + item.Name1.size() + item.Description.size());
+  addon << itemId << uint32(0) << uint32(0) << uint32(item.Quality) << VanityItemAddonFlags << uint32(0)
+        << creatureId;
+  for (uint32 field = 0; field < VanityItemAddonUnusedFields; ++field)
+    addon << uint32(0);
+  addon << uint32(1);
+  for (std::string const* text : { &item.Name1, &item.Description })
+  {
+    addon << uint32(text->size());
+    addon.append(reinterpret_cast<uint8 const*>(text->data()), text->size());
+  }
+  return addon;
+}
+
 struct AppearanceInfo {
   uint32 SourceItem = 0;
   uint32 PrimaryCategory = 0;
@@ -4765,6 +4783,10 @@ public:
     for (VanityCollectionPatchRow const& row : rows.VanityCollections)
       bytes += SendVanityCollectionRow(player, row);
 
+    for (AddedVanityRow const& added : rows.AddedVanityItems)
+      if (ItemTemplate const* item = sObjectMgr->GetItemTemplate(added.ItemId))
+        bytes += SendRowPacket(player, BuildVanityItemAddonPacket(added.ItemId, *item, added.CreatureId));
+
     for (VehicleSeatPatchRow const& row : rows.VehicleSeats)
       bytes += SendVehicleSeatRow(player, row);
 
@@ -4995,9 +5017,10 @@ private:
     std::vector<ShapeshiftFormPatchRow> ShapeshiftForms;
     std::vector<CreatureModelPatchRow> CreatureModels;
     std::vector<VanityCollectionPatchRow> VanityCollections;
+    std::unordered_set<uint32> VanityItemIds;
+    std::vector<AddedVanityRow> AddedVanityItems;
     std::vector<VehicleSeatPatchRow> VehicleSeats;
     std::vector<VehiclePatchRow> Vehicles;
-    std::unordered_set<uint32> VanityItemIds;
     std::vector<NamedDbcPatchRow> WorldMapAreas;
     std::vector<NamedDbcPatchRow> WorldMapOverlays;
     std::unordered_map<uint32, uint8> CreatureDisplayAlphas;
@@ -5918,10 +5941,11 @@ private:
       _rows.SkillLineAbilities = LoadSkillLineAbilityPatchRows();
       _rows.ShapeshiftForms = LoadShapeshiftFormPatchRows();
       _rows.VanityCollections = LoadVanityCollectionPatchRows();
+      _rows.AddedVanityItems = LoadAddedVanityRows();
+      for (AddedVanityRow const &added : _rows.AddedVanityItems)
+        _rows.VanityItemIds.insert(added.ItemId);
       _rows.VehicleSeats = LoadVehicleSeatPatchRows();
       _rows.Vehicles = LoadVehiclePatchRows();
-      for (AddedVanityRow const &added : LoadAddedVanityRows())
-        _rows.VanityItemIds.insert(added.ItemId);
       _rows.WorldMapAreas = LoadNamedDbcPatchRows(WORLD_MAP_AREA_TABLE);
       _rows.WorldMapOverlays = LoadNamedDbcPatchRows(WORLD_MAP_OVERLAY_TABLE);
       _rows.CreatureModels = BuildCreatureModelPatchRows();
@@ -8221,17 +8245,7 @@ private:
             }
 
             ItemTemplate const* token = sObjectMgr->GetItemTemplate(row[1]);
-            WorldPacket addon(SMSG_PATCH_ITEM_ADDON, 18 * sizeof(uint32) + token->Name1.size() + token->Description.size());
-            addon << row[1] << uint32(0) << uint32(0) << uint32(token->Quality) << uint32(0x800000) << uint32(0)
-                  << row[8];
-            for (uint32 field = 0; field < 7; ++field)
-                addon << uint32(0);
-            addon << uint32(1);
-            for (std::string const* text : { &token->Name1, &token->Description })
-            {
-                addon << uint32(text->size());
-                addon.append(reinterpret_cast<uint8 const*>(text->data()), text->size());
-            }
+            WorldPacket addon = BuildVanityItemAddonPacket(row[1], *token, row[8]);
             player->GetSession()->SendPacket(&addon);
         }
         for (auto const& row : _serverPetAppearancePatches)
