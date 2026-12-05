@@ -1311,7 +1311,9 @@ EXPORTS
     ?ScheduleEvent@EventMap@@QEAAXGV?$duration@_JU?$ratio@$00$0DOI@@std@@@chrono@std@@0EE@Z
     ?ScheduleEvent@EventMap@@QEAAXGV?$duration@_JU?$ratio@$00$0DOI@@std@@@chrono@std@@EE@Z
     ?ScheduleQueueUpdate@BattlegroundMgr@@QEAAXIEW4BattlegroundQueueTypeId@@W4BattlegroundTypeId@@W4BattlegroundBracketId@@@Z
-    ?SelectLevel@Creature@@QEAAX_N@Z
+    ?SelectLevel@Creature@@QEAAX_N0@Z
+    ?ReleasedStage@RaidRelease@@YAIXZ
+    ?SetLootMode@Creature@@QEAAXG@Z
     ?SelectNearbyTarget@Unit@@QEBAPEAV1@PEAV1@M@Z
     ?SelectNearestPlayer@WorldObject@@QEBAPEAVPlayer@@M@Z
     ?SelectNearestTarget@Creature@@QEBAPEAVUnit@@M_N@Z
