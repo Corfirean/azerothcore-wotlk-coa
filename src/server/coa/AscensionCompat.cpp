@@ -1160,7 +1160,6 @@ public:
         return classId < MAX_CLASSES ? &GetProgressionTables().byClass[classId] : nullptr;
     }
 
-    // The class indexes a talent access reads: its own class and the class of every extra or borrowed tree.
     static std::vector<ClassProgressionIndex const*> AccessIndexes(
         AscensionCoATalentState::TalentAccess const& access)
     {
