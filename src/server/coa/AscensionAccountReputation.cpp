@@ -1,7 +1,6 @@
 /* Copyright (C) 2016+ AzerothCore, GNU AGPL v3. */
 
 #include "AscensionAccountReputationPolicy.h"
-#include "CoALoginPrefetch.h"
 #include "DatabaseEnv.h"
 #include "DBCStores.h"
 #include "Player.h"
@@ -18,22 +17,10 @@ std::vector<AccountReputation::SiblingStanding> LoadSiblingStandings(Player* pla
 {
     std::vector<AccountReputation::SiblingStanding> siblings;
 
-    PreparedQueryResult result;
-    if (CoALoginPrefetchData* prefetch = player->CustomData.Get<CoALoginPrefetchData>(CoALoginPrefetchKey);
-        prefetch && prefetch->loaded && !prefetch->accountReputationsConsumed)
-    {
-        prefetch->accountReputationsConsumed = true;
-        result = std::move(prefetch->accountReputations);
-    }
-    else
-    {
-        CharacterDatabasePreparedStatement* stmt =
-            CharacterDatabase.GetPreparedStatement(CHAR_SEL_ACCOUNT_REPUTATIONS);
-        stmt->SetData(0, player->GetSession()->GetAccountId());
-        stmt->SetData(1, player->GetGUID().GetCounter());
-        result = CharacterDatabase.Query(stmt);
-    }
-
+    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_ACCOUNT_REPUTATIONS);
+    stmt->SetData(0, player->GetSession()->GetAccountId());
+    stmt->SetData(1, player->GetGUID().GetCounter());
+    PreparedQueryResult result = CharacterDatabase.Query(stmt);
     if (!result)
         return siblings;
 
