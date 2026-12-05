@@ -29,6 +29,7 @@ namespace
 {
 std::unordered_map<ObjectGuid, std::unique_ptr<TinkerState>> states;
 std::shared_mutex stateMutex;
+thread_local Player* nanobotSource = nullptr;
 }
 Player* Owner(Unit const* unit)
 {
@@ -38,6 +39,18 @@ Player* Owner(Unit const* unit)
     if (!player && unit->GetOwner())
         player = unit->GetOwner()->ToPlayer();
     return player && UsesAscensionClassMechanics(player, CLASS_TINKER) ? player : nullptr;
+}
+ScopedNanobotSource::ScopedNanobotSource(Player* source) : previous(nanobotSource)
+{
+    nanobotSource = source;
+}
+ScopedNanobotSource::~ScopedNanobotSource()
+{
+    nanobotSource = previous;
+}
+Player* ActiveNanobotSource()
+{
+    return nanobotSource;
 }
 TinkerState& State(Player* player)
 {

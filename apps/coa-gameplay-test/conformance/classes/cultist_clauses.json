@@ -2645,8 +2645,7 @@
         "claim": "for $806596d",
         "labels": [
           "572103 behaviour_metric_delta duration",
-          "572103 behaviour_metric_delta duration_contrast",
-          "572103 behaviour_metric_delta presence_eternal_grasp_expiry"
+          "572103 behaviour_metric_delta duration_contrast"
         ]
       }
     ]
@@ -3685,42 +3684,42 @@
   },
   {
     "spell": 704889,
-    "clause": "Damage dealt by Twilight Shieldtoss shields you for $s1% of the damage dealt for $850002d.",
+    "clause": "The first instance of damage dealt by Twilight Shieldtoss now shields you for $s1% of the damage dealt for $850002d.",
     "kind": "claim",
     "claims": [
       {
-        "claim": "shields you for $s1% of the damage dealt",
+        "claim": "The first instance of damage dealt by Twilight Shieldtoss",
+        "labels": [
+          "704889 behaviour_metric_delta no_stack",
+          "704889 behaviour_metric_delta no_refresh"
+        ]
+      },
+      {
+        "claim": "now shields you for $s1% of the damage dealt",
         "labels": [
           "704889 behaviour_metric_delta shield_ratio_base",
           "704889 behaviour_metric_delta shield_ratio_sp"
         ]
       },
       {
-        "claim": "for $850002d",
+        "claim": "for $850002d.",
         "labels": [
           "704889 behaviour_metric_delta duration"
         ]
       }
-    ]
-  },
-  {
-    "spell": 704889,
-    "clause": "Additional shields add to the remaining absorb amount and refresh its duration.",
-    "kind": "claim",
-    "claims": [
-      {
-        "claim": "Additional shields add to the remaining absorb amount",
-        "labels": [
-          "704889 behaviour_metric_delta stack_sum"
-        ]
-      },
-      {
-        "claim": "and refresh its duration.",
-        "labels": [
-          "704889 behaviour_metric_delta stack_refresh"
-        ]
-      }
-    ]
+    ],
+    "reason": "Owner ruling 2026-11-29 (Cultist ADR 0038): the shield no longer stacks; the client text returns to the older official wording 'The first instance of damage dealt by Twilight Shieldtoss now shields you for $s1% of the damage dealt for $850002d.' in place of 'Damage dealt by Twilight Shieldtoss shields you for $s1% of the damage dealt for $850002d. Additional shields add to the remaining absorb amount and refresh its duration.'",
+    "text_source": {
+      "table": "coa_client_spell_description",
+      "file": "rev_20261129_40_cultist_twilight_guardian_text.sql",
+      "commit": "bbe24a402a",
+      "pr": null,
+      "basis": "owner_ruling",
+      "ruling": "Owner ruling 2026-11-29 (Cultist ADR 0038): the shield no longer stacks; the client text returns to the older official wording 'The first instance of damage dealt by Twilight Shieldtoss now shields you for $s1% of the damage dealt for $850002d.' in place of 'Damage dealt by Twilight Shieldtoss shields you for $s1% of the damage dealt for $850002d. Additional shields add to the remaining absorb amount and refresh its duration.'",
+      "spell": 704889,
+      "dbc_differs": "Description and ToolTip differ from Spell.dbc"
+    },
+    "dbc_clause": "Damage dealt by Twilight Shieldtoss shields you for $s1% of the damage dealt for $850002d. Additional shields add to the remaining absorb amount and refresh its duration."
   },
   {
     "spell": 704895,
@@ -6165,8 +6164,9 @@
       {
         "claim": "Assume a dark Presence, giving damage dealt a $h% chance",
         "labels": [
-          "803037 behaviour_metric_delta proc_rate"
-        ]
+          "803339 behaviour_metric_delta proc_rate"
+        ],
+        "reason": "Presence of N'Zoth 803037 shares its proc check with Presence of C'Thun 803339 and Presence of Yogg-Saron 803082 (AscensionCultistEvents.cpp, one case: dealt, actor is the player, not Thoughtseize, Chance(player, id) on the record's ProcChance), so 803339's 20% proc_rate proves the roll. 803037's own proc_rate check was retired on 2026-12-01 (#9435, Cultist ADR 0037 addendum): a proc while its tentacles live only refreshes them, so summons no longer count procs and the proc casts nothing the tooling can count."
       },
       {
         "claim": "to summon Tentacles on your back that attack a nearby enemy",

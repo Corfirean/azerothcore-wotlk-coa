@@ -304,8 +304,6 @@ namespace
     constexpr uint32 SETIS_TOKENS_MAX = 150;
     constexpr uint8 SETIS_NORMAL_GROUP = 1;
     constexpr uint8 SETIS_HEROIC_GROUP = 2;
-    constexpr uint16 SMSG_COA_CHECKPOINTS_ENABLED = 0x767;
-    constexpr uint16 CMSG_COA_RESPAWN_AT_CHECKPOINT = 0x774;
     Position const SetisEntrance = { -7922.047f, 1675.575f, 0.046f, 4.773f };
     Position const SetisShrine = { -7864.724f, 1326.674f, -7.357f, 5.4786f };
     constexpr float SETIS_SHRINE_ARRIVAL = 20.0f;
@@ -416,15 +414,18 @@ namespace
         void JustDied(Unit* killer) override
         {
             custom_world_boss_coa::JustDied(killer);
-            uint32 const raid = me->GetMap()->GetPlayersCountExceptGMs();
+            Map* map = me->FindMap();
+            if (!map || map->IsScriptedPrivateInstance())
+                return;
+            uint32 const raid = map->GetPlayersCountExceptGMs();
             if (LootTemplate const* loot = LootTemplates_Creature.GetLootFor(me->GetCreatureTemplate()->lootid))
             {
-                uint8 const group = me->GetMap()->IsHeroic() ? SETIS_HEROIC_GROUP : SETIS_NORMAL_GROUP;
+                uint8 const group = map->IsHeroic() ? SETIS_HEROIC_GROUP : SETIS_NORMAL_GROUP;
                 Player const* looter = me->GetLootRecipient();
                 for (uint32 i = coa_setis::MinItems; i < coa_setis::LootItems(raid); ++i)
                     loot->Process(me->loot, LootTemplates_Creature, me->GetLootMode(), looter, group);
             }
-            me->GetMap()->DoForAllPlayers([](Player* player)
+            map->DoForAllPlayers([](Player* player)
             {
                 if (player->IsGameMaster())
                     return;
@@ -537,34 +538,8 @@ namespace
         }
     };
 
-    // Ascension's death dialog offers "Last Checkpoint" in a raid whose checkpoints are on (SMSG 0x767, u8);
-    // the button sends CMSG 0x774 (u8 1). In every world boss map it carries the body back to the entrance.
-    std::mutex g_checkpointLock;
-    std::unordered_set<uint32> g_checkpointRequests;
-    std::atomic<uint32> g_checkpointCount{0};
-
-    class setis_checkpoint_packets : public ServerScript
-    {
-    public:
-        setis_checkpoint_packets()
-            : ServerScript("setis_checkpoint_packets", {SERVERHOOK_CAN_PACKET_RECEIVE_EARLY}) { }
-
-        [[nodiscard]] bool CanPacketReceiveEarly(WorldSession* session, WorldPacket const& packet) override
-        {
-            if (packet.GetOpcode() != CMSG_COA_RESPAWN_AT_CHECKPOINT)
-                return true;
-            if (session)
-            {
-                std::lock_guard lock(g_checkpointLock);
-                if (g_checkpointRequests.insert(session->GetAccountId()).second)
-                    ++g_checkpointCount;
-            }
-            return false;
-        }
-    };
-
     // Every world boss map Ascension built has its own graveyard (WorldSafeLocs 6080-6090): Last Checkpoint carries
-    // a dead player's body there.
+    // a dead player's body there. CoA's AscensionDungeonRelease sends the button and handles the request.
     std::map<uint32, Position> const WorldBossCheckpoints = {
         { 880, { -8093.0f, 1663.6f, 12.9f, 0.0f } },
         { 881, { 2948.83f, -4882.32f, 241.06f, 0.0f } },
@@ -577,42 +552,6 @@ namespace
         { 888, { -10401.3f, -377.87f, 48.53f, 0.0f } },
         { 889, { 4741.1f, -4934.99f, 695.78f, 0.0f } },
         { 890, { 3353.02f, -4844.59f, 167.44f, 0.0f } },
-    };
-
-    class setis_checkpoint_players : public PlayerScript
-    {
-    public:
-        setis_checkpoint_players()
-            : PlayerScript("setis_checkpoint_players", {PLAYERHOOK_ON_UPDATE, PLAYERHOOK_ON_MAP_CHANGED,
-                PLAYERHOOK_ON_LOGIN}) { }
-
-        // A relog inside a boss map gets the Last Checkpoint button back too.
-        void OnPlayerLogin(Player* player) override { OnPlayerMapChanged(player); }
-
-        void OnPlayerMapChanged(Player* player) override
-        {
-            WorldPacket packet(SMSG_COA_CHECKPOINTS_ENABLED, 1);
-            packet << uint8(WorldBossCheckpoints.count(player->GetMapId()) ? 1 : 0);
-            player->SendDirectMessage(&packet);
-        }
-
-        void OnPlayerUpdate(Player* player, uint32 /*diff*/) override
-        {
-            if (!g_checkpointCount.load(std::memory_order_relaxed))
-                return;
-            {
-                std::lock_guard lock(g_checkpointLock);
-                if (!g_checkpointRequests.erase(player->GetSession()->GetAccountId()))
-                    return;
-                --g_checkpointCount;
-            }
-            auto const checkpoint = WorldBossCheckpoints.find(player->GetMapId());
-            if (checkpoint == WorldBossCheckpoints.end() || player->IsAlive()
-                || player->HasPlayerFlag(PLAYER_FLAGS_GHOST))
-                return;
-            Position const& at = checkpoint->second;
-            player->NearTeleportTo(at.GetPositionX(), at.GetPositionY(), at.GetPositionZ(), at.GetOrientation());
-        }
     };
 
     // -------------------------------------------------------- Korrim Snowgrave
@@ -2259,6 +2198,143 @@ namespace
         ObjectGuid _target;
     };
 
+    // ----------------------------------------------------- Kaldros Depthbreaker
+    enum KaldrosSpells
+    {
+        SPELL_TIDAL_CRASH       = 700137,
+        SPELL_CARAPACE_CRUSHER  = 700139,
+        SPELL_TIDAL_RUPTURE     = 700120,
+        SPELL_DROWN             = 700130,
+        SPELL_WATERLOGGED       = 700121,
+        SPELL_ROCKFALL          = 700126,
+        SPELL_CRUSHING_ROCKS    = 700128,
+        SPELL_SEISMIC_SMASH     = 700129,
+        SPELL_SWELLING_ANGER    = 700136,
+
+        NPC_KALDROS_CRAB        = 978083,
+    };
+
+    constexpr uint32 KALDROS_CRAB_PCT = 85;
+
+    enum KaldrosEvents
+    {
+        EK2_CRASH = 1, EK2_RUPTURE, EK2_DROWN, EK2_WATERLOGGED, EK2_ROCKFALL, EK2_CRUSH, EK2_SMASH
+    };
+
+    struct boss_kaldros_coa : public custom_world_boss_coa
+    {
+        explicit boss_kaldros_coa(Creature* creature) : custom_world_boss_coa(creature), _summons(creature) { }
+
+        void Reset() override
+        {
+            custom_world_boss_coa::Reset();
+            _angry = false;
+            _crab = false;
+            _summons.DespawnAll();
+            ApplyFlexHealth(me);
+        }
+
+        void JustEngagedWith(Unit* who) override
+        {
+            ApplyFlexHealth(me);
+            custom_world_boss_coa::JustEngagedWith(who);
+        }
+
+        void JustDied(Unit* /*killer*/) override { _summons.DespawnAll(); }
+
+        void JustSummoned(Creature* summon) override
+        {
+            _summons.Summon(summon);
+            if (Unit* t = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true))
+                summon->AI()->AttackStart(t);
+        }
+
+        void SummonedCreatureDespawn(Creature* summon) override { _summons.Despawn(summon); }
+
+        void Schedule() override
+        {
+            events.ScheduleEvent(EK2_CRASH, 8s);
+            events.ScheduleEvent(EK2_RUPTURE, 12s);
+            events.ScheduleEvent(EK2_WATERLOGGED, 18s);
+            events.ScheduleEvent(EK2_DROWN, 25s);
+            events.ScheduleEvent(EK2_ROCKFALL, 30s);
+            events.ScheduleEvent(EK2_CRUSH, 38s);
+            events.ScheduleEvent(EK2_SMASH, 20s);
+        }
+
+        void Execute(uint32 eventId) override
+        {
+            switch (eventId)
+            {
+                case EK2_CRASH:
+                    if (Unit* t = RandomPlayer())
+                        DoCast(t, SPELL_TIDAL_CRASH);
+                    events.Repeat(15s);
+                    break;
+                case EK2_RUPTURE: DoCastAOE(SPELL_TIDAL_RUPTURE); events.Repeat(20s); break;
+                case EK2_WATERLOGGED:
+                    if (Unit* t = RandomPlayer())
+                        DoCast(t, SPELL_WATERLOGGED);
+                    events.Repeat(25s);
+                    break;
+                case EK2_DROWN: DoCastAOE(SPELL_DROWN); events.Repeat(30s); break;
+                case EK2_ROCKFALL:
+                    if (Unit* t = RandomPlayer(false))
+                        CastAt(t->GetPosition(), SPELL_ROCKFALL);
+                    events.Repeat(30s);
+                    break;
+                case EK2_CRUSH: DoCastAOE(SPELL_CRUSHING_ROCKS); events.Repeat(35s); break;
+                case EK2_SMASH: DoCastAOE(SPELL_SEISMIC_SMASH); events.Repeat(35s); break;
+            }
+        }
+
+        void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType type, SpellSchoolMask school) override
+        {
+            custom_world_boss_coa::DamageTaken(attacker, damage, type, school);
+            if (!_crab && me->HealthBelowPctDamaged(KALDROS_CRAB_PCT, damage))
+            {
+                _crab = true;
+                me->SummonCreature(NPC_KALDROS_CRAB, me->GetNearPosition(6.0f, frand(0.0f, 2 * float(M_PI))),
+                    TEMPSUMMON_CORPSE_TIMED_DESPAWN, 10000);
+            }
+            if (!_angry && me->HealthBelowPctDamaged(30, damage))
+            {
+                _angry = true;
+                DoCastSelf(SPELL_SWELLING_ANGER, true);
+            }
+        }
+
+    private:
+        bool _angry = false;
+        bool _crab = false;
+        SummonList _summons;
+    };
+
+    struct npc_kaldros_crab_coa : public custom_world_boss_coa
+    {
+        explicit npc_kaldros_crab_coa(Creature* creature) : custom_world_boss_coa(creature) { }
+
+        void Reset() override
+        {
+            custom_world_boss_coa::Reset();
+            ApplyFlexHealth(me);
+        }
+
+        void JustEngagedWith(Unit* who) override
+        {
+            ApplyFlexHealth(me);
+            custom_world_boss_coa::JustEngagedWith(who);
+        }
+
+        void Schedule() override { events.ScheduleEvent(1, 5s); }
+
+        void Execute(uint32 /*eventId*/) override
+        {
+            DoCastVictim(SPELL_CARAPACE_CRUSHER);
+            events.Repeat(8s);
+        }
+    };
+
     // ------------------------------------------------------------ Trut-K'hahn
     enum TrutSpells
     {
@@ -2459,6 +2535,8 @@ namespace
     };
 }
 
+void CoAAddWorldBossCheckpoint(uint32 mapId, Position const& position);
+
 void AddCoaCustomWorldBossScripts()
 {
     void AddCoaSoggothInstanceScripts();
@@ -2468,8 +2546,8 @@ void AddCoaCustomWorldBossScripts()
     new go_setis_altar_coa();
     new go_setis_exit_coa("go_setis_exit_coa");
     new go_setis_exit_coa("go_setis_leave_coa");
-    new setis_checkpoint_packets();
-    new setis_checkpoint_players();
+    for (auto const& [mapId, checkpoint] : WorldBossCheckpoints)
+        CoAAddWorldBossCheckpoint(mapId, checkpoint);
     new custom_script<boss_snowgrave_coa>("boss_snowgrave_coa");
     void AddCoaSnowgraveInstanceScripts();
     AddCoaSnowgraveInstanceScripts();
@@ -2486,4 +2564,8 @@ void AddCoaCustomWorldBossScripts()
     new custom_script<npc_custom_add_coa>("npc_custom_add_coa");
     new custom_script<boss_trut_khahn_coa>("boss_trut_khahn_coa");
     new custom_script<npc_feather_storm_coa>("npc_feather_storm_coa");
+    new custom_script<boss_kaldros_coa>("boss_kaldros_coa");
+    new custom_script<npc_kaldros_crab_coa>("npc_kaldros_crab_coa");
+    void AddCoaKaldrosInstanceScripts();
+    AddCoaKaldrosInstanceScripts();
 }
