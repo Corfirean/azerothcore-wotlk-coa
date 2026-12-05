@@ -1,0 +1,297 @@
+{
+  "schema": 1,
+  "name": "Classic classes: level 1 spells and default action bars come from character creation (Auto Shot, Primal Strike, passives)",
+  "contract": "A freshly created classic Hunter must know Auto Shot 75 and be able to fire the ranged weapon of its starting kit, with no manual learn step (the DBC grants 75 through skill 11163, which no creation row granted until 20261205). Shaman Primal Strike 1117365, Warrior 1145471 and Paladin 1160091 are granted the same way. The default action bars of the classic classes hold the spells their characters know (Bronzebeard copies, id + 1100000, except Auto Shot and the Priest heal); before the fix every spell button was dropped because the spells were learned after the bars were filled. A Gnome Hunter carries 200 arrows.",
+  "timeout_ms": 90000,
+  "players": [
+    {
+      "id": "h_orc",
+      "race": 2,
+      "class": 3,
+      "level": 1
+    },
+    {
+      "id": "h_tauren",
+      "race": 6,
+      "class": 3,
+      "level": 1
+    },
+    {
+      "id": "h_gnome",
+      "race": 7,
+      "class": 3,
+      "level": 1
+    },
+    {
+      "id": "shaman",
+      "race": 2,
+      "class": 7,
+      "level": 1
+    },
+    {
+      "id": "warrior",
+      "race": 1,
+      "class": 1,
+      "level": 1
+    },
+    {
+      "id": "paladin",
+      "race": 1,
+      "class": 2,
+      "level": 1
+    },
+    {
+      "id": "mage",
+      "race": 1,
+      "class": 8,
+      "level": 1
+    },
+    {
+      "id": "druid",
+      "race": 4,
+      "class": 11,
+      "level": 1
+    }
+  ],
+  "creatures": [
+    {
+      "id": "e_orc",
+      "owner": "h_orc",
+      "entry": 36,
+      "faction": 14,
+      "level": 1,
+      "health": 100000,
+      "distance": 15
+    },
+    {
+      "id": "e_tauren",
+      "owner": "h_tauren",
+      "entry": 36,
+      "faction": 14,
+      "level": 1,
+      "health": 100000,
+      "distance": 15
+    }
+  ],
+  "steps": [
+    {
+      "action": "wait",
+      "label": "Let spawn AI settle",
+      "ms": 3000
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: a freshly created h_orc knows Auto Shot without any manual learn",
+      "actor": "h_orc",
+      "metric": "knows_spell",
+      "spell": 75,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: a freshly created h_tauren knows Auto Shot without any manual learn",
+      "actor": "h_tauren",
+      "metric": "knows_spell",
+      "spell": 75,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: a freshly created h_gnome knows Auto Shot without any manual learn",
+      "actor": "h_gnome",
+      "metric": "knows_spell",
+      "spell": 75,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "A Gnome Hunter starts with a stack of arrows, not a single one",
+      "actor": "h_gnome",
+      "metric": "item_count",
+      "item": 2512,
+      "min": 200
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: Shaman knows Primal Strike",
+      "actor": "shaman",
+      "metric": "knows_spell",
+      "spell": 1117365,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: Warrior knows the Defiance Expertise passive",
+      "actor": "warrior",
+      "metric": "knows_spell",
+      "spell": 1145471,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: Paladin knows the Judgement Anti-Parry/Dodge passive",
+      "actor": "paladin",
+      "metric": "knows_spell",
+      "spell": 1160091,
+      "equals": 1
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: default action bar button 1 of h_orc holds spell 1102973",
+      "actor": "h_orc",
+      "metric": "action_button",
+      "button": 1,
+      "equals": 1102973
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: default action bar button 2 of h_orc holds spell 75",
+      "actor": "h_orc",
+      "metric": "action_button",
+      "button": 2,
+      "equals": 75
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: default action bar button 2 of h_tauren holds spell 75",
+      "actor": "h_tauren",
+      "metric": "action_button",
+      "button": 2,
+      "equals": 75
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: default action bar button 0 of mage holds spell 1100133",
+      "actor": "mage",
+      "metric": "action_button",
+      "button": 0,
+      "equals": 1100133
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: default action bar button 1 of mage holds spell 1100168",
+      "actor": "mage",
+      "metric": "action_button",
+      "button": 1,
+      "equals": 1100168
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: default action bar button 1 of paladin holds spell 1121084",
+      "actor": "paladin",
+      "metric": "action_button",
+      "button": 1,
+      "equals": 1121084
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: default action bar button 2 of paladin holds spell 1100635",
+      "actor": "paladin",
+      "metric": "action_button",
+      "button": 2,
+      "equals": 1100635
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: default action bar button 73 of warrior holds spell 1100078",
+      "actor": "warrior",
+      "metric": "action_button",
+      "button": 73,
+      "equals": 1100078
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: default action bar button 0 of druid holds spell 1105176",
+      "actor": "druid",
+      "metric": "action_button",
+      "button": 0,
+      "equals": 1105176
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: default action bar button 1 of druid holds spell 1105185",
+      "actor": "druid",
+      "metric": "action_button",
+      "button": 1,
+      "equals": 1105185
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: default action bar button 1 of shaman holds spell 1100403",
+      "actor": "shaman",
+      "metric": "action_button",
+      "button": 1,
+      "equals": 1100403
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: default action bar button 2 of shaman holds spell 1100331",
+      "actor": "shaman",
+      "metric": "action_button",
+      "button": 2,
+      "equals": 1100331
+    },
+    {
+      "action": "snapshot",
+      "label": "Remember the e_orc health",
+      "actor": "e_orc",
+      "metric": "health",
+      "save_as": "e_orc_before"
+    },
+    {
+      "action": "cast",
+      "label": "h_orc starts Auto Shot with the starting weapon and ammunition",
+      "actor": "h_orc",
+      "spell": 75,
+      "target": "e_orc"
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: Auto Shot of h_orc is not refused",
+      "actor": "h_orc",
+      "metric": "cast_failure",
+      "spell": 75,
+      "equals": 0
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: e_orc takes ranged damage",
+      "actor": "e_orc",
+      "metric": "health",
+      "relative_to": "e_orc_before",
+      "max": -1,
+      "within_ms": 6000
+    },
+    {
+      "action": "snapshot",
+      "label": "Remember the e_tauren health",
+      "actor": "e_tauren",
+      "metric": "health",
+      "save_as": "e_tauren_before"
+    },
+    {
+      "action": "cast",
+      "label": "h_tauren starts Auto Shot with the starting weapon and ammunition",
+      "actor": "h_tauren",
+      "spell": 75,
+      "target": "e_tauren"
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: Auto Shot of h_tauren is not refused",
+      "actor": "h_tauren",
+      "metric": "cast_failure",
+      "spell": 75,
+      "equals": 0
+    },
+    {
+      "action": "assert",
+      "label": "DISCRIMINATING: e_tauren takes ranged damage",
+      "actor": "e_tauren",
+      "metric": "health",
+      "relative_to": "e_tauren_before",
+      "max": -1,
+      "within_ms": 6000
+    }
+  ]
+}
