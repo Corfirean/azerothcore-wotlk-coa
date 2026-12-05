@@ -29,9 +29,35 @@ enum PrimalistSecondarySpells : uint32
     SPELL_SAVAGE_FRENZY = 806549,
     SPELL_TOTEM_WARRIOR = 704099,
     SPELL_TOTEM_WARRIOR_HIT = 555732,
+    SPELL_WILDCLAW_OFFHAND = 504240,
     SPELL_BOON_OF_THE_BEAR = 500939,
-    SPELL_STONE_GRIP = 800145
+    SPELL_STONE_GRIP = 800145,
+    SPELL_ELEMENTAL_CASCADE_HEAL = 570051
 };
+
+bool IsTerrasurge(uint32 id)
+{
+    switch (id)
+    {
+        case 681119:
+        case 681223:
+        case 681224:
+        case 681225:
+        case 681226:
+        case 681227:
+        case 574160:
+        case 574161:
+        case 574162:
+            return true;
+        default:
+            return false;
+    }
+}
+
+bool IsSeismicWave(uint32 id)
+{
+    return id == 805462 || (id >= 572873 && id <= 572878);
+}
 
 class primalist_secondary_auras : public UnitScript
 {
@@ -156,7 +182,7 @@ class aura_ascension_natures_blessing : public AuraScript
         SpellInfo const* info = event.GetSpellInfo();
         HealInfo const* heal = event.GetHealInfo();
         Unit* target = event.GetActionTarget();
-        bool seismicWave = info && (info->Id == 805462 || (info->Id >= 572873 && info->Id <= 572878));
+        bool seismicWave = info && IsSeismicWave(info->Id);
         return seismicWave && event.GetActor() == GetTarget() && target && target->IsAlive() &&
             GetTarget()->IsFriendlyTo(target) && heal && heal->GetHeal();
     }
@@ -291,7 +317,7 @@ public:
 
     void OnLoadSpellCustomAttr(SpellInfo* info) override
     {
-        if (info->SpellFamilyName != 37)
+        if (!info || info->SpellFamilyName != 37)
             return;
         if (info->Id == SPELL_SAVAGE_FRENZY)
         {
@@ -330,6 +356,18 @@ public:
             info->Effects[EFFECT_1].Effect = 0;
             info->Mechanic = MECHANIC_SAPPED;
         }
+        if (IsTerrasurge(info->Id))
+            info->AscensionIgnoreAbsorb = true;
+        if (info->Id == SPELL_ELEMENTAL_CASCADE_HEAL &&
+            info->Effects[EFFECT_0].TargetB.GetTarget() == TARGET_UNIT_DEST_AREA_ALLY)
+        {
+            info->Effects[EFFECT_0].TargetB = SpellImplicitTargetInfo(TARGET_UNIT_SRC_AREA_ALLY);
+            info->_InitializeExplicitTargetMask();
+        }
+        if (IsSeismicWave(info->Id) && info->Effects[EFFECT_1].Effect == SPELL_EFFECT_SCHOOL_DAMAGE)
+            info->Effects[EFFECT_1].RadiusEntry = info->Effects[EFFECT_0].RadiusEntry;
+        if (info->Id == SPELL_WILDCLAW_OFFHAND || info->Id == 500693 || info->Id == 806186 || info->Id == 803140)
+            info->AttributesEx3 |= SPELL_ATTR3_NOT_A_PROC;
     }
 };
 

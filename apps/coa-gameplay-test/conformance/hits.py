@@ -78,6 +78,9 @@ VIEW_LEVEL_LABEL = 'target view_level'
 FLOAT32 = struct.Struct('<f')
 BASE_MANA_FIELD = 'base_mana'
 POWER_MANA = 0
+SCRIPTED_HIT_FACTORS = 'scripted_hit_factors'
+SCRIPTED_HIT_FACTOR_KEYS = frozenset({'root', 'factor_per_consumed', 'consumed', 'source'})
+SCRIPTED_FACTOR = 'scripted_factor'
 
 
 @dataclass(frozen=True)
@@ -1017,18 +1020,23 @@ def stated_hand_requirement(requirement: Mapping[str, int], hand: str | None) ->
     return {**requirement, 'AttributesEx3': requirement.get('AttributesEx3', 0) | REQUIRES_OFF_HAND_ATTRIBUTE_EX3}
 
 
-def flat_effect_points(records: Records, hit_spell: int, effect: int) -> int:
-    if records.field('Spell', hit_spell, f'EffectDieSides[{effect}]') != 1 \
-            or records.field('Spell', hit_spell, f'EffectRealPointsPerLevel[{effect}]') != 0:
-        raise Unmodelled(f'{hit_spell} normalized weapon damage effect {effect} needs one die side and no points per '
-                         f'level')
-    return records.field('Spell', hit_spell, f'EffectBasePoints[{effect}]') + 1
+def flat_effect_points(records: Records, hit_spell: int, effect: int, level: int) -> tuple[int, int]:
+    if records.field('Spell', hit_spell, f'EffectDieSides[{effect}]') != 1:
+        raise Unmodelled(f'{hit_spell} normalized weapon damage effect {effect} needs one die side')
+    term = int(calc_value_term(records, hit_spell, effect, level))
+    return records.field('Spell', hit_spell, f'EffectBasePoints[{effect}]') + 1 + term, term
+
+
+def flat_effect_text(effect: int, flat: int, term: int, level: int) -> str:
+    return f'effect {effect} flat {flat}' + (f' (per-level term {term} at level {level})' if term else '')
 
 
 def script_flat_then_percent_model(class_file: dict, records: Records, facts: RankFacts, hit_spell: int,
                                    readout: Readout, caster: CasterStats, target: TargetProfile,
                                    auras: Sequence[int], hand: str | None) -> HitModel:
-    flat_effect, percent_effect = [index for index, effect in enumerate(facts.effects) if effect in WEAPON_EFFECTS]
+    weapon_effects = {facts.effects[index]: index for index, effect in enumerate(facts.effects)
+                      if effect in WEAPON_EFFECTS}
+    flat_effect, percent_effect = weapon_effects[NORMALIZED_WEAPON_DMG], weapon_effects[WEAPON_PERCENT_DAMAGE]
     school_mask = records.field('Spell', hit_spell, 'SchoolMask')
     if not school_mask & PHYSICAL_SCHOOL_MASK or school_mask & ~PHYSICAL_SCHOOL_MASK:
         raise Unmodelled(f'{hit_spell} normalized weapon damage then weapon percent hit is read for a physical school '
@@ -1038,7 +1046,7 @@ def script_flat_then_percent_model(class_file: dict, records: Records, facts: Ra
     weapon = weapon_profile(armed(class_file, requirement, hit_spell))
     if weapon is None:
         raise Unmodelled(f'{hit_spell} needs the weapon stats of its hand')
-    flat = flat_effect_points(records, hit_spell, flat_effect)
+    flat, term = flat_effect_points(records, hit_spell, flat_effect, caster.level)
     percent, texts = fixed_value(readout, percent_effect, 'percent')
     factor = OFF_HAND_DAMAGE_FACTOR if off_hand else 1.0
     bonus = weapon_attacker(records, hit_spell, caster).ap / ATTACK_POWER_PER_DPS * weapon.normalized_speed
@@ -1046,16 +1054,22 @@ def script_flat_then_percent_model(class_file: dict, records: Records, facts: Ra
     roll = uniform(int(float32((weapon.min_damage + bonus) * factor)),
                    int(float32((weapon.max_damage + bonus) * factor)))
     used = applicable(for_school(aura_modifiers(records, auras, class_file['level']), school_mask), 'weapon')
-    hit = done(mapped(roll, lambda damage: int(float32((damage + passed) * percent / 100.0))), used)
+    average = factor * ((weapon.min_damage + weapon.max_damage) / 2 + bonus)
+    if percent_effect < flat_effect:
+        hit = done(mapped(roll, lambda damage: int(float32(damage * percent / 100.0)) + passed), used)
+        tooltip_mean = average * percent / 100.0 + passed
+        order = ('the percent before the flat (effect order, SpellEffects.cpp "Sequence is important")',)
+    else:
+        hit = done(mapped(roll, lambda damage: int(float32((damage + passed) * percent / 100.0))), used)
+        tooltip_mean = (average + passed) * percent / 100.0
+        order = ()
     landed = mitigated(hit, spell_mitigation(records, hit_spell, percent_effect, 'weapon', target, caster.level))
     mean, sigma = moments(landed)
     side = 'off-hand' if off_hand else 'main-hand'
     stated = (f'{side} stated by the tooltip',) if hand is not None else ()
-    return HitModel(kind='weapon', mean=mean, sigma=sigma,
-                    tooltip_mean=(factor * ((weapon.min_damage + weapon.max_damage) / 2 + bonus) + passed)
-                    * percent / 100.0,
-                    modifiers=used, displayed=(*ordered(readout, texts), f'effect {flat_effect} flat {flat}',
-                                                f'{side} weapon {weapon.item}', *stated))
+    return HitModel(kind='weapon', mean=mean, sigma=sigma, tooltip_mean=tooltip_mean, modifiers=used,
+                    displayed=(*ordered(readout, texts), flat_effect_text(flat_effect, flat, term, caster.level),
+                               *order, f'{side} weapon {weapon.item}', *stated))
 
 
 def script_normalized_percent_model(class_file: dict, records: Records, facts: RankFacts, hit_spell: int,
@@ -1073,8 +1087,10 @@ def script_normalized_percent_model(class_file: dict, records: Records, facts: R
         raise Unmodelled(f'a normalized weapon percent hit needs a weapon percent effect then a normalized weapon '
                          f'damage effect and no school damage effect, not effects {list(facts.effects)}')
     percent_effect, flat_effect = weapon_effects
-    if records.field('Spell', hit_spell, f'EffectBasePoints[{flat_effect}]') + 1 != 0:
-        raise Unmodelled(f'{hit_spell} normalized weapon damage effect {flat_effect} adds a flat value')
+    if records.field('Spell', hit_spell, f'EffectBasePoints[{flat_effect}]') + 1 != 0 \
+            or records.field('Spell', hit_spell, f'EffectRealPointsPerLevel[{flat_effect}]'):
+        return script_flat_then_percent_model(class_file, records, facts, hit_spell, readout, caster, target, auras,
+                                              hand)
     school_mask = records.field('Spell', hit_spell, 'SchoolMask')
     if not school_mask & PHYSICAL_SCHOOL_MASK or school_mask & ~PHYSICAL_SCHOOL_MASK:
         raise Unmodelled(f'{hit_spell} normalized weapon percent hit is read for a physical school only, not mask '
@@ -1216,6 +1232,7 @@ def measured_hit_model(class_file: dict, expectation: Expectation, measured: Map
     role = expectation.check if expectation.check in HIT_ROLES else 'hit_mean'
     model = rank_hit(class_file, expectation.rank_id, caster, target, auras, expectation.model.get('learned'),
                      role, flat=flat, percent_part=percent_part).model
+    model = scaled_hit(model, expectation.model.get(SCRIPTED_FACTOR, 1.0))
     performed = expectation.model.get('part_casts', 1)
     multiplier = self_stack_multiplier(class_file, expectation.rank_id, performed) \
         * expectation.model.get('gate_multiplier', 1.0)
@@ -1361,6 +1378,45 @@ def base_mana_steps(class_file: dict, facts: RankFacts) -> list[dict]:
     return [{'action': 'set_power', 'actor': CASTER, 'power': POWER_MANA, 'value': base['value']}]
 
 
+def scripted_hit_factor_entry(class_file: dict, root: int) -> dict | None:
+    entries = [entry for entry in class_file.get(SCRIPTED_HIT_FACTORS, []) if entry.get('root') == root]
+    if not entries:
+        return None
+    if len(entries) > 1:
+        raise ValueError(f'{SCRIPTED_HIT_FACTORS} lists root {root} more than once')
+    entry = entries[0]
+    if set(entry) != SCRIPTED_HIT_FACTOR_KEYS:
+        raise ValueError(f'{SCRIPTED_HIT_FACTORS} entry of root {root} needs exactly the keys '
+                         f'{sorted(SCRIPTED_HIT_FACTOR_KEYS)}, not {sorted(entry)}')
+    if not isinstance(entry['factor_per_consumed'], (int, float)) or isinstance(entry['factor_per_consumed'], bool):
+        raise ValueError(f'{SCRIPTED_HIT_FACTORS} root {root}: factor_per_consumed must be a number')
+    if type(entry['consumed']) is not int or entry['consumed'] < 1:
+        raise ValueError(f'{SCRIPTED_HIT_FACTORS} root {root}: consumed must be a positive integer')
+    if not isinstance(entry['source'], str) or not entry['source'].strip():
+        raise ValueError(f'{SCRIPTED_HIT_FACTORS} root {root}: source must name the code line')
+    return entry
+
+
+def scripted_hit_factor(class_file: dict, root: int, facts: RankFacts) -> tuple[float, str]:
+    entry = scripted_hit_factor_entry(class_file, root)
+    if entry is None:
+        return 1.0, ''
+    held = [step['stacks'] for step in required_aura_steps(facts)]
+    if held != [entry['consumed']]:
+        raise ValueError(f'{SCRIPTED_HIT_FACTORS} root {root} consumes {entry["consumed"]}, but the hit scenario '
+                         f'sets its CasterAuraSpell stacks to {held or "nothing"} before each cast')
+    factor = 1.0 + entry['factor_per_consumed'] * entry['consumed']
+    return factor, (f'; scripted hit factor {factor:g} = 1 + {entry["factor_per_consumed"]:g} x '
+                    f'{entry["consumed"]} consumed {facts.caster_aura_spell} ({entry["source"]})')
+
+
+def scaled_hit(model: HitModel, factor: float) -> HitModel:
+    if factor == 1.0:
+        return model
+    engine = None if model.engine is None else scaled_hit(model.engine, factor)
+    return replace(model, mean=model.mean * factor, sigma=model.sigma * factor, engine=engine)
+
+
 def self_stack_multiplier(class_file: dict, rank_id: int, performed: int) -> float:
     entry = next((entry for entry in class_file.get('self_stack_bonus', []) if entry['rank'] == rank_id), None)
     if entry is None:
@@ -1441,7 +1497,8 @@ def hit_parts(class_file: dict, spell: ClassSpell, casts: int, rank_id: int | No
         elif target_kind == ALLY:
             scenario['players'].append({**player_fixture(armed_file), 'id': ALLY})
         return [(timed(scenario, wait_ms), expectations)]
-    model = hit.model
+    factor, factor_note = scripted_hit_factor(class_file, spell.spell_id, hit.facts)
+    model = scaled_hit(hit.model, factor)
     hostile = model.kind not in HEAL_KINDS
     ally = not hostile and targets_ally(hit.facts)
     target, labels = target_steps(hit.school_mask) if hostile else ([], {})
@@ -1465,6 +1522,7 @@ def hit_parts(class_file: dict, spell: ClassSpell, casts: int, rank_id: int | No
         raise ValueError(f'{rank_id} {HIT_LOCATION} needs a hostile hit model, got {model.kind!r}')
     rule = (f'{model.kind} hit{source}{order}, integer steps modelled'
             f'{weapon_note(class_file, armed_file, records, rank_id)}{gate_note}{learned_note}{resist_note}'
+            f'{factor_note}'
             + (f'; listed in {HIT_LOCATION}: cast at map {location["map"]} ({location["x"]:g}, {location["y"]:g}, '
                f'{location["z"]:g})' if location is not None else '')
             + (heal_pct_text(class_file, records, rank_id) if percent_steps else ''))
@@ -1514,14 +1572,15 @@ def hit_parts(class_file: dict, spell: ClassSpell, casts: int, rank_id: int | No
         scaled = replace(model, mean=model.mean * self_stack_multiplier(armed_file, rank_id, performed)
                          * gate_multiplier)
         record = {**model_record(scaled, hit.school_mask, weapon, labels, casts), 'hit_spell': hit.hit_spell,
-                  'gate_multiplier': gate_multiplier, **({'learned': learned} if learned is not None else {})}
+                  'gate_multiplier': gate_multiplier, **({'learned': learned} if learned is not None else {}),
+                  **({SCRIPTED_FACTOR: factor} if factor != 1.0 else {})}
         expectation = Expectation(label, check, spell.spell_id, rank_id, hit.indexes[0],
                                   ' | '.join(model.displayed), rule,
                                   {**record, 'part': part, 'parts': len(shares), 'part_casts': performed})
         secondary_expectations = []
         if dual:
             secondary_record = {**model_record(scaled, hit.school_mask, weapon, secondary_labels, casts),
-                                'hit_spell': hit.hit_spell}
+                                'hit_spell': hit.hit_spell, **({SCRIPTED_FACTOR: factor} if factor != 1.0 else {})}
             secondary_record['minimum_hits'] = casts
             secondary_expectations = [Expectation(
                 secondary_label, check, spell.spell_id, rank_id, dual['secondary_effect'],

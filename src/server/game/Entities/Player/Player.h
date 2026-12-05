@@ -2060,6 +2060,7 @@ public:
     void UpdateAllRatings();
 
     void CalculateMinMaxDamage(WeaponAttackType attType, bool normalized, bool addTotalPct, float& minDamage, float& maxDamage, uint8 damageIndex) override;
+    void CalculateMinMaxDamageWithStatTerms(WeaponAttackType attType, bool normalized, bool addTotalPct, float& minDamage, float& maxDamage, uint8 damageIndex, AscensionBattlegroundBracketsPolicy::StatTermFactors const& statTerms);
 
     void UpdateDefenseBonusesMod();
     inline void RecalculateRating(CombatRating cr) { ApplyRatingMod(cr, 0, true);}
@@ -2306,6 +2307,8 @@ public:
     bool isHonorOrXPTarget(Unit* victim) const;
 
     bool GetsRecruitAFriendBonus(bool forXP);
+    bool GetsRecruitAFriendXPBonus(PlayerXPSource xpSource);
+    [[nodiscard]] static uint32 RecruitAFriendBonusXP(uint32 xp) { return xp / 2; }
     uint8 GetGrantableLevels() const { return m_grantableLevels; }
     void SetGrantableLevels(uint8 val);
 

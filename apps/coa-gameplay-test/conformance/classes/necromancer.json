@@ -3481,6 +3481,32 @@
     {"spell": 805040, "name": "Animate: Skeletal Archer (archers last)", "kind": "metric_delta", "variant": "archers_last", "label_suffix": "archers_last", "quote": "to aid you in combat for $500330d.", "expected": 3, "before_expected": 0, "trigger_spell": 805040, "target": "caster", "cast_in_before": false, "expire_ms": 500, "wait_ms": 14500, "metric": "owned_creature_count", "fields": {"entry": 50076}, "observe_source": "Animate: Skeletal Archer 805040 (instant, RecoveryTime 30000) Effect[0] 64 triggers 500330: SUMMON 50076, BasePoints 2 + 1 = 3 (${$500330m1}), DurationIndex 8 (15000 ms, $500330d). Owned living 50076 counted 14500 ms after a real cast: still 3; before (control, no cast): 0."},
     {"spell": 805040, "name": "Animate: Skeletal Archer (archers end)", "kind": "metric_delta", "variant": "archers_end", "label_suffix": "archers_end", "quote": "to aid you in combat for $500330d.", "expected": 0, "before_expected": 0, "trigger_spell": 805040, "target": "caster", "cast_in_before": false, "expire_ms": 500, "wait_ms": 15500, "metric": "owned_creature_count", "fields": {"entry": 50076}, "observe_source": "Animate: Skeletal Archer 805040 (instant, RecoveryTime 30000) Effect[0] 64 triggers 500330: SUMMON 50076, BasePoints 2 + 1 = 3 (${$500330m1}), DurationIndex 8 (15000 ms, $500330d). Owned living 50076 counted 15500 ms after a real cast: 0 (gone); with archers_last the end lies in (14500, 15500] ms, 15 sec; before (control, no cast): 0."},
     {
+      "spell": 504868,
+      "name": "Command: Undead (no Skeletal Archer command cast)",
+      "kind": "metric_delta",
+      "variant": "no_skeletal_archer_command",
+      "label_suffix": "no_skeletal_archer_command",
+      "quote": "Refer to individual Raise spells for their Command effect.",
+      "expected": 0,
+      "before_expected": 0,
+      "trigger_spell": 504868,
+      "target": "dummy",
+      "setup_casts": [
+        805040
+      ],
+      "setup_target": "caster",
+      "setup_only_after": true,
+      "setup_wait_ms": 1600,
+      "wait_ms": 2000,
+      "expire_ms": 500,
+      "metric": "spell_go_count",
+      "fields": {
+        "spell": 801516,
+        "entry": 50076
+      },
+      "observe_source": "Scope arm (issue #14830): Command: Undead 504868 reads 'Refer to individual Raise spells for their Command effect.' Animate: Skeletal Archer 805040 ('Animate 3 Skeletal Archers to aid you in combat for 15 sec.') has no Command clause; Command: Skeletal Archers 504319 and Command: Skeletal Archer 801516 are unobtainable (coa-obtainable: NOT FOUND) and have 0 events across all 186 live Ascension combat logs (454 casts of 805040, 28,032 casts of Skeletal Arrow 800609, 30,413 hits of Command: Skeletal Warriors 570042). Control phase casts 504868 at the dummy without Archers (0); treatment phase casts Animate: Skeletal Archer 805040 at the caster (1600 ms settle past GCD) and then Command: Undead 504868 at the dummy, reading 801516 SMSG_SPELL_GO from entry 50076 2000 ms later: expected 0 in both phases."
+    },
+    {
       "spell": 704713,
       "name": "Lich Commander (Command cost)",
       "kind": "cost_gate",
@@ -4495,7 +4521,7 @@
       },
       "critical": false,
       "trials": 40,
-      "expected_source": "Life For Power 705746 Effect[0] aura 301 SPELL_AURA_SCHOOL_HEAL_ABSORB (contract, AscensionNecromancerContracts.cpp:232-233), BasePoints 19 + 1 = 20 ($s1). Unit's heal absorb (Unit.cpp:3038-3050) takes 20% of every heal the Necromancer receives (the shield cannot pass its maximum health) and casts Life For Power 707194 (aura 69 SPELL_AURA_SCHOOL_ABSORB, DurationIndex 1 = 10000 ms, $707194d) on it with the stored plus the converted amount. A grouped ally heals the Necromancer with Greater Heal 2054 (rank 1, BasePoints 165 + DieSides 22) at 30% health before every heal: control without 705746, treatment with it learned (a real learn); only non-critical heals: 0.8 of the control's heal reaches the Necromancer."
+      "expected_source": "Life For Power 705746 Effect[0] aura 301 SPELL_AURA_SCHOOL_HEAL_ABSORB (contract, AscensionNecromancerContracts.cpp:232-233), BasePoints 19 + 1 = 20 ($s1). Unit's heal absorb (Unit.cpp:3038-3050) takes 20% of every heal the Necromancer receives (the shield cannot pass 10% of its maximum health) and casts Life For Power 707194 (aura 69 SPELL_AURA_SCHOOL_ABSORB, DurationIndex 1 = 10000 ms, $707194d) on it with the stored plus the converted amount. A grouped ally heals the Necromancer with Greater Heal 2054 (rank 1, BasePoints 165 + DieSides 22) at 30% health before every heal: control without 705746, treatment with it learned (a real learn); only non-critical heals: 0.8 of the control's heal reaches the Necromancer."
     },
     {
       "spell": 705746,
@@ -4519,7 +4545,7 @@
       "fields": {
         "spell": 707194
       },
-      "observe_source": "Life For Power 705746 Effect[0] aura 301 SPELL_AURA_SCHOOL_HEAL_ABSORB (contract, AscensionNecromancerContracts.cpp:232-233), BasePoints 19 + 1 = 20 ($s1). Unit's heal absorb (Unit.cpp:3038-3050) takes 20% of every heal the Necromancer receives (the shield cannot pass its maximum health) and casts Life For Power 707194 (aura 69 SPELL_AURA_SCHOOL_ABSORB, DurationIndex 1 = 10000 ms, $707194d) on it with the stored plus the converted amount. The Necromancer heals itself with Greater Heal 2054 (1500 ms cast) at 3000 of 10000 health: without 705746 (control) no 707194; with it learned between the phases, the shield is on it."
+      "observe_source": "Life For Power 705746 Effect[0] aura 301 SPELL_AURA_SCHOOL_HEAL_ABSORB (contract, AscensionNecromancerContracts.cpp:232-233), BasePoints 19 + 1 = 20 ($s1). Unit's heal absorb (Unit.cpp:3038-3050) takes 20% of every heal the Necromancer receives (the shield cannot pass 10% of its maximum health) and casts Life For Power 707194 (aura 69 SPELL_AURA_SCHOOL_ABSORB, DurationIndex 1 = 10000 ms, $707194d) on it with the stored plus the converted amount. The Necromancer heals itself with Greater Heal 2054 (1500 ms cast) at 3000 of 10000 health: without 705746 (control) no 707194; with it learned between the phases, the shield is on it."
     },
     {
       "spell": 705746,
@@ -4547,7 +4573,7 @@
       "fields": {
         "spell": 707194
       },
-      "observe_source": "Life For Power 705746 Effect[0] aura 301 SPELL_AURA_SCHOOL_HEAL_ABSORB (contract, AscensionNecromancerContracts.cpp:232-233), BasePoints 19 + 1 = 20 ($s1). Unit's heal absorb (Unit.cpp:3038-3050) takes 20% of every heal the Necromancer receives (the shield cannot pass its maximum health) and casts Life For Power 707194 (aura 69 SPELL_AURA_SCHOOL_ABSORB, DurationIndex 1 = 10000 ms, $707194d) on it with the stored plus the converted amount. 705746 learned at the start; no cast (control): no shield; one self heal (lands 1500 ms after the cast starts): the shield is up 11000 ms after the cast starts (9500 ms after it lands) and gone 1000 ms later: (9500, 10500] ms."
+      "observe_source": "Life For Power 705746 Effect[0] aura 301 SPELL_AURA_SCHOOL_HEAL_ABSORB (contract, AscensionNecromancerContracts.cpp:232-233), BasePoints 19 + 1 = 20 ($s1). Unit's heal absorb (Unit.cpp:3038-3050) takes 20% of every heal the Necromancer receives (the shield cannot pass 10% of its maximum health) and casts Life For Power 707194 (aura 69 SPELL_AURA_SCHOOL_ABSORB, DurationIndex 1 = 10000 ms, $707194d) on it with the stored plus the converted amount. 705746 learned at the start; no cast (control): no shield; one self heal (lands 1500 ms after the cast starts): the shield is up 11000 ms after the cast starts (9500 ms after it lands) and gone 1000 ms later: (9500, 10500] ms."
     },
     {
       "spell": 801938,

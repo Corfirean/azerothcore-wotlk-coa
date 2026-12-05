@@ -259,7 +259,10 @@ void Extend(Player* player, uint32 id, int32 milliseconds)
             aura->SetDuration(milliseconds);
     }
     else
+    {
         aura->SetDuration(int32(std::min<int64>(INT32_MAX, int64(aura->GetDuration()) + milliseconds)));
+        aura->SetMaxDuration(int32(std::min<int64>(INT32_MAX, int64(aura->GetMaxDuration()) + milliseconds)));
+    }
     if (aura)
         aura->SetMaxDuration(std::max(aura->GetMaxDuration(), aura->GetDuration()));
 }
@@ -309,8 +312,8 @@ void ActivateDawn(Player* player)
         for (uint32 root : {800054, 520024, 805629})
             ReducePercent(player, root, std::abs(Amount(712380)));
     if (player->HasSpell(520639) || player->HasAura(520639))
-        for (auto [spec, helper] : {std::pair(92137u, 520641u), std::pair(500207u, 520644u),
-                                    std::pair(500209u, 520645u), std::pair(680627u, 520646u)})
+        for (auto [spec, helper] : {std::pair(92137u, 520641u), std::pair(92135u, 520644u),
+                                    std::pair(92136u, 520645u), std::pair(707072u, 520646u)})
             if (player->HasSpell(spec) || player->HasAura(spec))
                 Cast(player, player, helper);
     Refresh(player);
@@ -349,7 +352,7 @@ static bool IsBoss(Unit const* target)
 {
     Creature const* creature = target->ToCreature();
     return creature && !creature->GetOwnerGUID().IsPlayer() && (creature->IsDungeonBoss() ||
-        sObjectMgr->IsRaidEncounterKillCredit(creature->GetEntry()) ||
+        creature->isWorldBoss() || sObjectMgr->IsRaidEncounterKillCredit(creature->GetEntry()) ||
         creature->GetCreatureTemplate()->rank == CREATURE_ELITE_WORLDBOSS);
 }
 void Eclipse(Player* player, Unit* target, uint32 amount)

@@ -83,6 +83,7 @@
 #include "AscensionPrimalistEarthshaping.h"
 #include "AscensionPrimalistSpiritBeast.h"
 #include "AscensionPrimalistWeapons.h"
+#include "AscensionFiregutEmblem.h"
 #include "AscensionRunemasterTalents.h"
 #include "AscensionRangerTalents.h"
 #include "AscensionChronomancerTalents.h"
@@ -289,7 +290,7 @@ constexpr uint16 CMSG_CLAIM_TUTORIAL_REWARD = 0x06A8;
 
 constexpr std::array<uint16, 10> MODULE_EXTENSION_OPCODES = {
     0x0682, 0x0684,
-    0x05DA, 0x05DC, 0x0774,
+    0x05DA, 0x05DC, CMSG_COA_RESPAWN_AT_CHECKPOINT,
     CMSG_QUERY_VENDORED_ITEM_RECOVERY, CMSG_RECOVER_VENDORED_ITEM,
     CMSG_QUERY_DELETED_ITEM_RECOVERY, CMSG_RECOVER_DELETED_ITEM, CMSG_CLAIM_TUTORIAL_REWARD};
 
@@ -11452,9 +11453,23 @@ public:
                 case 40120:
                     spellInfo->AttributesEx4 |= SPELL_ATTR4_ONLY_FLYING_AREAS;
                     break;
-                case 256779:
+                case 256476:
+                {
+                    constexpr uint32 TwentyYardRange = 3;
+                    constexpr uint32 TwentyYardRadius = 9;
                     spellInfo->AttributesEx5 |= SPELL_ATTR5_AI_DOESNT_FACE_TARGET;
+                    spellInfo->RangeEntry = sSpellRangeStore.LookupEntry(TwentyYardRange);
+                    spellInfo->Effects[EFFECT_0].RadiusEntry = sSpellRadiusStore.LookupEntry(TwentyYardRadius);
+                    spellInfo->Effects[EFFECT_1].RadiusEntry = sSpellRadiusStore.LookupEntry(TwentyYardRadius);
                     break;
+                }
+                case 256779:
+                {
+                    constexpr uint32 TenYardRadius = 13;
+                    spellInfo->AttributesEx5 |= SPELL_ATTR5_AI_DOESNT_FACE_TARGET;
+                    spellInfo->Effects[EFFECT_0].RadiusEntry = sSpellRadiusStore.LookupEntry(TenYardRadius);
+                    break;
+                }
                 case 979871:
                 case 979872:
                     if (spellInfo->Effects[EFFECT_2].Effect == SPELL_EFFECT_APPLY_AURA &&
@@ -11491,6 +11506,7 @@ public:
             ApplyAscensionPrimalistEarthshapingContracts(spellInfo);
             ApplyAscensionPrimalistSpiritBeastContract(spellInfo);
             ApplyAscensionPrimalistWeaponsContract(spellInfo);
+            ApplyAscensionFiregutEmblemContract(spellInfo);
             ApplyAscensionRunemasterTalentContracts(spellInfo);
             ApplyAscensionManuscriptionContracts(spellInfo);
             ApplyAscensionRunemasterTravelContracts(spellInfo);

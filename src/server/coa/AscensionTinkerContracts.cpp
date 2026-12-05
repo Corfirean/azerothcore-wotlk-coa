@@ -1,4 +1,5 @@
 /* Copyright (C) 2016+ AzerothCore, GNU AGPL v3. */
+#include "AscensionBattlegroundCombat.h"
 #include "AscensionTinker.h"
 #include "AscensionTinkerData.h"
 #include "DBCStores.h"
@@ -273,6 +274,10 @@ void ApplyContracts(SpellInfo* info)
         info->Effects[1].Effect = 0;
     if (id == 524903)
         info->Effects[1].Effect = 0;
+    if (id == 573269)
+        info->Effects[0].ApplyAuraName = SPELL_AURA_MOD_CRIT_PCT;
+    if (id == 706700)
+        info->Effects[1].Effect = 0;
     if (id == 578335)
         info->Attributes |= SPELL_ATTR0_NO_IMMUNITIES;
     if (id == 801982 || id == 802477 || id == 500601 || id == 806074 || id == 706648 || id == 802336)
@@ -330,6 +335,9 @@ public:
     void ModifySpellEffectBaseValue(Unit const* caster, SpellInfo const* info, uint8 index, float& value) override
     {
         Player* player = Owner(caster);
+        if (info && info->Id == 573054 && index == EFFECT_0)
+            if (Player* source = ActiveNanobotSource())
+                player = source;
         if (!player || !info || info->SpellFamilyName != 34 || Derived(info) || !std::isfinite(value))
             return;
         for (auto const& row : TinkerCoefficients)
@@ -341,10 +349,11 @@ public:
                     value *= float(.0267291844060354 + .0048541098014737 * level + .0001859597762293 * level * level);
                 }
                 auto school = row.school ? SpellSchoolMask(row.school) : info->GetSchoolMask();
-                value += row.sp * std::max(0,player->SpellBaseDamageBonusDone(school)) +
-                    row.ap * player->GetTotalAttackPowerValue(BASE_ATTACK) +
-                    row.rap * player->GetTotalAttackPowerValue(RANGED_ATTACK) +
-                    row.healing * std::max(0,player->SpellBaseHealingBonusDone(info->GetSchoolMask()));
+                AscensionBattlegroundCombat::StatTermReader const terms(player, info, index);
+                value += row.sp * std::max(0,terms.SpellPower(school)) +
+                    row.ap * terms.AttackPower(BASE_ATTACK) +
+                    row.rap * terms.AttackPower(RANGED_ATTACK) +
+                    row.healing * std::max(0,terms.HealingPower(info->GetSchoolMask()));
             }
         value = std::clamp(value,float(INT32_MIN / 2),float(INT32_MAX / 2));
     }
