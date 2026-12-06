@@ -570,7 +570,11 @@ class PendingFileTests(unittest.TestCase):
             with self.subTest(name=name):
                 groups = model.migration_groups(pending / name)
                 self.assertTrue({2110001, 2113001} <= groups or {2106090, 2106096} <= groups)
-                self.assertEqual([], model.files_after_migration(pending, name, groups))
+                # The released Felsworn migration cannot be edited (applied databases would report a changed checksum);
+                # it adds 523495 to group 2110004 and rev_20261205_02 takes it out again, after the class buff files.
+                after = [file for file in model.files_after_migration(pending, name, groups)
+                         if file != 'rev_20261127_05_felsworn_extra_spells.sql']
+                self.assertEqual([], after)
 
     def test_unapplied_pending_world_file_reported(self):
         with tempfile.TemporaryDirectory() as folder:
