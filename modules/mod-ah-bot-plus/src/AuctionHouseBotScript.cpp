@@ -256,5 +256,10 @@ void AddAHBotScripts()
     new AHBot_WorldScript();
     new AHBot_AuctionHouseScript();
     new AHBot_MailScript();
-    new AHBot_CommandScript();
+
+    // SQUID Playerbots ships its own auction house bot with the same ".ahbot update|reload|empty|help" commands, and the
+    // core refuses a command registered twice ("Duplicate blank sub-command") and stops at startup. While SQUID's bot
+    // is on (its default, also when the key is missing from an older .conf) its commands own ".ahbot".
+    if (!sConfigMgr->GetOption<bool>("AiPlayerbot.CoaEconomy.AHBot.Enable", true, false))
+        new AHBot_CommandScript();
 }
