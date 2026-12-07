@@ -184,6 +184,10 @@ public:
 
     Acore::ChatCommands::ChatCommandTable GetCommands() const override
     {
+        for (auto const& [scriptId, script] : ScriptRegistry<CommandScript>::ScriptPointerList)
+            if (script->GetName() == "CoaAhBotCommands")
+                return {};
+
         static Acore::ChatCommands::ChatCommandTable AHBotCommandTable = {
             {"update", HandleAHBotUpdateCommand, SEC_GAMEMASTER, Acore::ChatCommands::Console::Yes},
             {"reload", HandleAHBotReloadCommand, SEC_GAMEMASTER, Acore::ChatCommands::Console::Yes},
@@ -256,10 +260,5 @@ void AddAHBotScripts()
     new AHBot_WorldScript();
     new AHBot_AuctionHouseScript();
     new AHBot_MailScript();
-
-    // SQUID Playerbots ships its own auction house bot with the same ".ahbot update|reload|empty|help" commands, and the
-    // core refuses a command registered twice ("Duplicate blank sub-command") and stops at startup. While SQUID's bot
-    // is on (its default, also when the key is missing from an older .conf) its commands own ".ahbot".
-    if (!sConfigMgr->GetOption<bool>("AiPlayerbot.CoaEconomy.AHBot.Enable", true, false))
-        new AHBot_CommandScript();
+    new AHBot_CommandScript();
 }
