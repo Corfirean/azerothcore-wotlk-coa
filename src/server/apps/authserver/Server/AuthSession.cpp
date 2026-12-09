@@ -116,7 +116,10 @@ static_assert(sizeof(sAuthReconnectProof_C) == (1 + 16 + 20 + 20 + 1));
 
 std::array<uint8, 16> VersionChallenge = { { 0xBA, 0xA3, 0x1E, 0x99, 0xA0, 0x0B, 0x21, 0x57, 0xFC, 0x37, 0x3F, 0xB3, 0x69, 0xCD, 0xD2, 0xF1 } };
 
-#define MAX_ACCEPTED_CHALLENGE_SIZE (sizeof(AUTH_LOGON_CHALLENGE_C) + 16)
+// Updated clients append a hardware ID block after the account name. This server ignores it.
+uint16 constexpr MAX_HARDWARE_ID_BLOCK_SIZE = 273;
+
+#define MAX_ACCEPTED_CHALLENGE_SIZE (sizeof(AUTH_LOGON_CHALLENGE_C) + 16 + MAX_HARDWARE_ID_BLOCK_SIZE)
 
 #define AUTH_LOGON_CHALLENGE_INITIAL_SIZE 4
 #define REALM_LIST_PACKET_SIZE 5
@@ -127,6 +130,12 @@ uint16 constexpr ASCENSION_AUTH_CHALLENGE_SIZE = 0x0276;
 bool IsAscensionAuthChallenge(sAuthLogonChallenge_C const* challenge)
 {
     return challenge->error == ASCENSION_AUTH_MARKER && challenge->size == ASCENSION_AUTH_CHALLENGE_SIZE;
+}
+
+bool HasValidChallengeLength(sAuthLogonChallenge_C const* challenge)
+{
+    int32 const afterName = int32(challenge->size) - int32(sizeof(sAuthLogonChallenge_C) - AUTH_LOGON_CHALLENGE_INITIAL_SIZE - 1) - challenge->I_len;
+    return afterName >= 0 && afterName <= MAX_HARDWARE_ID_BLOCK_SIZE;
 }
 
 template <typename Container>
@@ -321,7 +330,7 @@ bool AuthSession::HandleLogonChallenge()
     }
     else
     {
-        if (challenge->size - (sizeof(sAuthLogonChallenge_C) - AUTH_LOGON_CHALLENGE_INITIAL_SIZE - 1) != challenge->I_len)
+        if (!HasValidChallengeLength(challenge))
             return false;
 
         login.assign((char const*)challenge->I, challenge->I_len);
@@ -684,7 +693,7 @@ bool AuthSession::HandleReconnectChallenge()
     _status = STATUS_CLOSED;
 
     sAuthLogonChallenge_C* challenge = reinterpret_cast<sAuthLogonChallenge_C*>(GetReadBuffer().GetReadPointer());
-    if (challenge->size - (sizeof(sAuthLogonChallenge_C) - AUTH_LOGON_CHALLENGE_INITIAL_SIZE - 1) != challenge->I_len)
+    if (!HasValidChallengeLength(challenge))
         return false;
 
     std::string login((char const*)challenge->I, challenge->I_len);
