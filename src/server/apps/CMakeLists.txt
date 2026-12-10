@@ -147,13 +147,11 @@ foreach(APPLICATION_NAME ${APPLICATIONS_BUILD_LIST})
       # executable. On Linux whole archives do that: a plugin may call any core function, not only
       # the ones worldserver itself happens to use. The list is part of the ABI fingerprint
       # (COA_PLUGIN_LINUX_WHOLE_ARCHIVES in conf/dist/config.cmake).
+      # The libraries are defined after apps/ (src/server/CMakeLists.txt), so no if(TARGET) here:
+      # the generator expression fails at generate time if one of them does not exist.
       set(coa_whole_archive_files "")
       foreach(lib ${COA_PLUGIN_LINUX_WHOLE_ARCHIVES})
-        if (TARGET ${lib})
-          list(APPEND coa_whole_archive_files "$<TARGET_LINKER_FILE:${lib}>")
-        else()
-          message(FATAL_ERROR "COA_PLUGIN_HOST: whole-archive library '${lib}' is not a target.")
-        endif()
+        list(APPEND coa_whole_archive_files "$<TARGET_LINKER_FILE:${lib}>")
       endforeach()
       target_link_options(${APP_PROJECT_NAME} PRIVATE
         "LINKER:--whole-archive" ${coa_whole_archive_files} "LINKER:--no-whole-archive")
