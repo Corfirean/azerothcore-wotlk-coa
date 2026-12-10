@@ -19,6 +19,8 @@ namespace CoAPortableJson
         Object
     };
 
+    struct Member;
+
     struct Value
     {
         Type Kind = Type::Null;
@@ -27,9 +29,19 @@ namespace CoAPortableJson
         uint64 Magnitude = 0;
         std::string Text;
         std::vector<Value> Items;
-        std::vector<std::pair<std::string, Value>> Members;
+        // Not std::pair<std::string, Value>: that pair is instantiated while Value is still incomplete, which
+        // libstdc++ 16 (the Linux builder) rejects. A vector of a declared-later struct is valid C++17.
+        std::vector<Member> Members;
 
         Value const* Find(std::string_view key) const;
+    };
+
+    struct Member
+    {
+        Member(std::string key, Value value) : first(std::move(key)), second(std::move(value)) { }
+
+        std::string first;
+        Value second;
     };
 
     struct Limits
