@@ -1,0 +1,47 @@
+; Pinned exports required by CoA plugins that cannot be derived automatically
+; from non-template core static archives:
+;   1. External static-library symbols (OpenSSL, Boost.Thread).
+;   2. Explicit C++ template instantiations from core headers/sources.
+EXPORTS
+    ??$AddObject@VPlayer@@@ObjectAccessor@@YAXPEAVPlayer@@@Z
+    ??$AddToMap@VCreature@@@Map@@QEAA_NPEAVCreature@@_N@Z
+    ??$AddToMap@VGameObject@@@Map@@QEAA_NPEAVGameObject@@_N@Z
+    ??$GetData@C@Field@@AEBACXZ
+    ??$GetData@E@Field@@AEBAEXZ
+    ??$GetData@F@Field@@AEBAFXZ
+    ??$GetData@G@Field@@AEBAGXZ
+    ??$GetData@H@Field@@AEBAHXZ
+    ??$GetData@I@Field@@AEBAIXZ
+    ??$GetData@M@Field@@AEBAMXZ
+    ??$GetData@N@Field@@AEBANXZ
+    ??$GetData@_J@Field@@AEBA_JXZ
+    ??$GetData@_K@Field@@AEBA_KXZ
+    ??$GetData@_N@Field@@AEBA_NXZ
+    ??$GetDigestOf@AEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@?$GenericHash@$1?EVP_sha1@@YAPEBUevp_md_st@@XZ$0BE@@Impl@Acore@@SA?AV?$array@E$0BE@@std@@AEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@4@@Z
+    ??$RemoveObject@VPlayer@@@ObjectAccessor@@YAXPEAVPlayer@@@Z
+    ??$SetValidData@E@PreparedStatementBase@@IEAAXEAEBE@Z
+    ??$SetValidData@G@PreparedStatementBase@@IEAAXEAEBG@Z
+    ??$SetValidData@H@PreparedStatementBase@@IEAAXEAEBH@Z
+    ??$SetValidData@I@PreparedStatementBase@@IEAAXEAEBI@Z
+    ??$SetValidData@M@PreparedStatementBase@@IEAAXEAEBM@Z
+    ??$SetValidData@V?$vector@EV?$allocator@E@std@@@std@@@PreparedStatementBase@@IEAAXEAEBV?$vector@EV?$allocator@E@std@@@std@@@Z
+    ??$SetValidData@_K@PreparedStatementBase@@IEAAXEAEB_K@Z
+    ??$SetValidData@_N@PreparedStatementBase@@IEAAXEAEB_N@Z
+    ??$VisitObjects@U?$PlayerListSearcher@VAnyPlayerInObjectRangeCheck@Acore@@@Acore@@@Cell@@SAXPEBVWorldObject@@AEAU?$PlayerListSearcher@VAnyPlayerInObjectRangeCheck@Acore@@@Acore@@M@Z
+    ??0?$GenericHash@$1?EVP_sha1@@YAPEBUevp_md_st@@XZ$0BE@@Impl@Acore@@QEAA@XZ
+    ??0?$GenericHash@$1?EVP_sha256@@YAPEBUevp_md_st@@XZ$0CA@@Impl@Acore@@QEAA@XZ
+    ??1?$GenericHash@$1?EVP_sha1@@YAPEBUevp_md_st@@XZ$0BE@@Impl@Acore@@QEAA@XZ
+    ??1?$GenericHash@$1?EVP_sha256@@YAPEBUevp_md_st@@XZ$0CA@@Impl@Acore@@QEAA@XZ
+    ??1thread_data_base@detail@boost@@UEAA@XZ
+    ?Finalize@?$GenericHash@$1?EVP_sha1@@YAPEBUevp_md_st@@XZ$0BE@@Impl@Acore@@QEAAXXZ
+    ?GetContainer@?$HashMapHolder@VPlayer@@@@SAAEAV?$unordered_map@VObjectGuid@@PEAVPlayer@@U?$hash@VObjectGuid@@@std@@U?$equal_to@VObjectGuid@@@4@V?$allocator@U?$pair@$$CBVObjectGuid@@PEAVPlayer@@@std@@@4@@std@@XZ
+    ?GetDigestOf@?$GenericHash@$1?EVP_sha1@@YAPEBUevp_md_st@@XZ$0BE@@Impl@Acore@@SA?AV?$array@E$0BE@@std@@PEBE_K@Z
+    ?GetLock@?$HashMapHolder@VPlayer@@@@SAPEAVshared_mutex@std@@XZ
+    ?Visit@?$PlayerListSearcher@VAnyPlayerInObjectRangeCheck@Acore@@@Acore@@QEAAXAEAV?$GridRefMgr@VPlayer@@@@@Z
+    ?Visit@?$UnitListSearcher@VAnyFriendlyUnitInObjectRangeCheck@Acore@@@Acore@@QEAAXAEAV?$GridRefMgr@VCreature@@@@@Z
+    ?Visit@?$UnitListSearcher@VAnyFriendlyUnitInObjectRangeCheck@Acore@@@Acore@@QEAAXAEAV?$GridRefMgr@VPlayer@@@@@Z
+    ?Visit@?$UnitListSearcher@VAnyUnfriendlyUnitInObjectRangeCheck@Acore@@@Acore@@QEAAXAEAV?$GridRefMgr@VCreature@@@@@Z
+    ?Visit@?$UnitListSearcher@VAnyUnfriendlyUnitInObjectRangeCheck@Acore@@@Acore@@QEAAXAEAV?$GridRefMgr@VPlayer@@@@@Z
+    ?detach@thread@boost@@QEAAXXZ
+    ?start_thread_noexcept@thread@boost@@AEAA_NXZ
+    SHA256

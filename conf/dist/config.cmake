@@ -161,11 +161,15 @@ if(COA_PLUGIN_HOST)
   string(SHA256 COA_PLUGIN_ABI_HEADERS_HASH "${COA_PLUGIN_ABI_HEADER_DIGESTS}")
   # The exported API is part of the contract too: a plugin built against an SDK whose import library
   # has a symbol this host does not export would pass the check and fail inside LoadLibrary.
-  set(COA_PLUGIN_ABI_EXPORTS_FILE "${CMAKE_SOURCE_DIR}/src/server/apps/worldserver/Plugins/coa_plugin_exports.def")
-  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${COA_PLUGIN_ABI_EXPORTS_FILE}")
-  file(READ "${COA_PLUGIN_ABI_EXPORTS_FILE}" exports_text)
-  string(REPLACE "\r\n" "\n" exports_text "${exports_text}")
-  string(SHA256 COA_PLUGIN_ABI_EXPORTS_HASH "${exports_text}")
+  set(COA_PLUGIN_EXPORTS_GENERATOR "${CMAKE_SOURCE_DIR}/tools/plugin-sdk/gen_exports_def.py")
+  set(COA_PLUGIN_PINNED_EXPORTS_FILE "${CMAKE_SOURCE_DIR}/src/server/apps/worldserver/Plugins/coa_plugin_exports_pinned.def")
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${COA_PLUGIN_EXPORTS_GENERATOR}" "${COA_PLUGIN_PINNED_EXPORTS_FILE}")
+  file(READ "${COA_PLUGIN_EXPORTS_GENERATOR}" exports_gen_text)
+  string(REPLACE "\r\n" "\n" exports_gen_text "${exports_gen_text}")
+  file(READ "${COA_PLUGIN_PINNED_EXPORTS_FILE}" exports_pinned_text)
+  string(REPLACE "\r\n" "\n" exports_pinned_text "${exports_pinned_text}")
+  string(SHA256 COA_PLUGIN_ABI_EXPORTS_HASH "${exports_gen_text}\n${exports_pinned_text}")
   get_directory_property(COA_PLUGIN_ABI_DEFINES COMPILE_DEFINITIONS)
   string(TOUPPER "${CMAKE_BUILD_TYPE}" COA_PLUGIN_ABI_CONFIG)
   set(COA_PLUGIN_ABI_INPUTS

@@ -143,6 +143,38 @@ if (BUILD_APPLICATION_WORLDSERVER)
   add_subdirectory(modules)
 endif()
 
+if (COA_PLUGIN_HOST AND MSVC AND BUILD_APPLICATION_WORLDSERVER AND TARGET worldserver)
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  get_property(COA_ALL_LIB_TARGETS GLOBAL PROPERTY COA_ALL_LIB_TARGETS)
+  get_property(MODULES_ALL_LIB_TARGETS GLOBAL PROPERTY MODULES_ALL_LIB_TARGETS)
+  set(COA_EXPORT_LIB_TARGETS "")
+  set(COA_EXPORT_LIB_FILES "")
+  foreach(_tgt IN ITEMS game ${COA_ALL_LIB_TARGETS} shared database common ${MODULES_ALL_LIB_TARGETS} Detour g3dlib)
+    if (TARGET ${_tgt})
+      list(APPEND COA_EXPORT_LIB_TARGETS ${_tgt})
+      list(APPEND COA_EXPORT_LIB_FILES "$<TARGET_FILE:${_tgt}>")
+    endif()
+  endforeach()
+  set(COA_GENERATED_DEF "${CMAKE_BINARY_DIR}/coa_plugin/coa_plugin_exports.generated.def")
+  add_custom_command(
+    OUTPUT "${COA_GENERATED_DEF}"
+    COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_SOURCE_DIR}/tools/plugin-sdk/gen_exports_def.py"
+      --output "${COA_GENERATED_DEF}"
+      --pinned "${CMAKE_SOURCE_DIR}/src/server/apps/worldserver/Plugins/coa_plugin_exports_pinned.def"
+      ${COA_EXPORT_LIB_FILES}
+    DEPENDS
+      ${COA_EXPORT_LIB_TARGETS}
+      "${CMAKE_SOURCE_DIR}/tools/plugin-sdk/gen_exports_def.py"
+      "${CMAKE_SOURCE_DIR}/src/server/apps/worldserver/Plugins/coa_plugin_exports_pinned.def"
+    COMMENT "Generating worldserver plugin export table"
+    VERBATIM)
+  add_custom_target(coa-plugin-exports-def DEPENDS "${COA_GENERATED_DEF}")
+  add_dependencies(worldserver coa-plugin-exports-def)
+  target_link_options(worldserver PRIVATE "/DEF:${COA_GENERATED_DEF}")
+  set_property(TARGET worldserver APPEND PROPERTY LINK_DEPENDS "${COA_GENERATED_DEF}")
+endif()
+
 CU_RUN_HOOK("AFTER_SRC_LOAD")
 
 if (BUILD_TESTING AND BUILD_APPLICATION_WORLDSERVER)

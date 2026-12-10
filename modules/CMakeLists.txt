@@ -476,4 +476,6 @@ if (MOD_ALE_FOUND)
   install(DIRECTORY "${MOD_ALE_PATH}/LuaEngine/extensions" DESTINATION "${CMAKE_INSTALL_PREFIX}/bin/lua_scripts/")
 endif()
 
+set_property(GLOBAL PROPERTY MODULES_ALL_LIB_TARGETS modules ${MODULES_PARTITION_TARGETS})
+
 message("")
