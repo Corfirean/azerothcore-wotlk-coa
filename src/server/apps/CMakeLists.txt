@@ -106,6 +106,7 @@ foreach(APPLICATION_NAME ${APPLICATIONS_BUILD_LIST})
     APP_PRIVATE_SOURCES
     # Exclude
     ${SOURCE_APP_PATH}/PrecompiledHeaders)
+  list(FILTER APP_PRIVATE_SOURCES EXCLUDE REGEX "coa_plugin_exports_pinned\\.def$")
 
   if (WIN32)
     list(APPEND APP_PRIVATE_SOURCES ${winDebugging})
