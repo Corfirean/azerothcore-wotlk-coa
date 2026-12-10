@@ -161,7 +161,20 @@ if(COA_PLUGIN_HOST)
   string(SHA256 COA_PLUGIN_ABI_HEADERS_HASH "${COA_PLUGIN_ABI_HEADER_DIGESTS}")
   # The exported API is part of the contract too: a plugin built against an SDK whose import library
   # has a symbol this host does not export would pass the check and fail inside LoadLibrary.
-  set(COA_PLUGIN_ABI_EXPORTS_FILE "${CMAKE_SOURCE_DIR}/src/server/apps/worldserver/Plugins/coa_plugin_exports.def")
+  if(WIN32)
+    set(COA_PLUGIN_ABI_EXPORTS_FILE "${CMAKE_SOURCE_DIR}/src/server/apps/worldserver/Plugins/coa_plugin_exports.def")
+    set(COA_PLUGIN_ABI_LINK "def")
+  else()
+    # Linux exports everything in the executable (--export-dynamic); what is in it is decided by the
+    # whole-archive libraries and the forced external symbols, so both are fingerprint inputs.
+    set(COA_PLUGIN_ABI_EXPORTS_FILE "${CMAKE_SOURCE_DIR}/src/server/apps/worldserver/Plugins/coa_plugin_exports.linux.txt")
+    set(COA_PLUGIN_LINUX_WHOLE_ARCHIVES common shared database game coa)
+    set(COA_PLUGIN_ABI_LINK "whole-archive=${COA_PLUGIN_LINUX_WHOLE_ARCHIVES}")
+  endif()
+  # The toolchain image (Linux: the plugin builder's digest, pinned in tools/plugin-sdk/toolchain.json).
+  # Plugins must come from the same compiler, standard library and Boost; the compiler version alone
+  # does not cover the libraries. Empty on Windows, where the pinned MSVC version is in "compiler".
+  set(COA_TOOLCHAIN_ID "" CACHE STRING "Identity of the toolchain image the plugin host is built in (fingerprint input)")
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${COA_PLUGIN_ABI_EXPORTS_FILE}")
   file(READ "${COA_PLUGIN_ABI_EXPORTS_FILE}" exports_text)
   string(REPLACE "\r\n" "\n" exports_text "${exports_text}")
@@ -170,6 +183,10 @@ if(COA_PLUGIN_HOST)
   string(TOUPPER "${CMAKE_BUILD_TYPE}" COA_PLUGIN_ABI_CONFIG)
   set(COA_PLUGIN_ABI_INPUTS
     "pluginApi=1\nplatform=${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}\ncompiler=${CMAKE_CXX_COMPILER_ID}-${CMAKE_CXX_COMPILER_VERSION}\nflags=${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${COA_PLUGIN_ABI_CONFIG}}\ndefines=${COA_PLUGIN_ABI_DEFINES}\nfeatures=MOD_PLAYERBOTS\nheaders=${COA_PLUGIN_ABI_HEADERS_HASH}\nexports=${COA_PLUGIN_ABI_EXPORTS_HASH}\n")
+  if(NOT WIN32)
+    # Appended only off Windows, so a Windows fingerprint is computed exactly as before.
+    string(APPEND COA_PLUGIN_ABI_INPUTS "link=${COA_PLUGIN_ABI_LINK}\ntoolchain=${COA_TOOLCHAIN_ID}\n")
+  endif()
   string(SHA256 COA_PLUGIN_ABI_FINGERPRINT "${COA_PLUGIN_ABI_INPUTS}")
   set(COA_PLUGIN_ABI_DIR "${CMAKE_BINARY_DIR}/coa_plugin")
   file(WRITE "${COA_PLUGIN_ABI_DIR}/coa-plugin-abi-inputs.txt" "${COA_PLUGIN_ABI_INPUTS}fingerprint=${COA_PLUGIN_ABI_FINGERPRINT}\n")

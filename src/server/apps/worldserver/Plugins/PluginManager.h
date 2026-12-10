@@ -32,6 +32,14 @@
 // manager; the plugins directory is never scanned.
 namespace Acore::Plugins
 {
+    /// Process exit code when a plugin phase hangs before the realm is announced. Linux exit codes
+    /// are 8 bits, so the Windows value cannot be used there; the manager knows both.
+#ifdef _WIN32
+    constexpr int PLUGIN_HANG_EXIT_CODE = 0xC0A1;
+#else
+    constexpr int PLUGIN_HANG_EXIT_CODE = 161;
+#endif
+
     enum class State
     {
         Listed,
@@ -101,6 +109,11 @@ namespace Acore::Plugins
         /// static destructors, 2 = unload plugin images (reverse load order) while the host is intact.
         void BeforeProcessExit(int exitCode);
 
+        /// worldserver --plugins-check [dir]: file checks and image load with the descriptor query,
+        /// no configuration, database or script registration. Prints the report as JSON to stdout.
+        /// Exit code 0 when every listed plugin passed.
+        int CheckOnly(std::filesystem::path const& pluginsDir);
+
         bool IsPluginAddress(void const* address, Plugin const** owner = nullptr) const;
         Plugin* FindPlugin(std::string const& id);
         bool HasFailure() const { return _failed; }
@@ -110,6 +123,8 @@ namespace Acore::Plugins
     private:
         bool ReadLock(std::filesystem::path const& lockFile);
         bool CheckBeforeLoad(Plugin& plugin) const;
+        bool OpenImage(Plugin& plugin);
+        std::string ReportJson(char const* phase) const;
         bool ResolveOrder();
         void Fail(Plugin& plugin, State state, std::string reason);
         void Unlink(Plugin& plugin, bool deleteScripts);

@@ -134,12 +134,36 @@ foreach(APPLICATION_NAME ${APPLICATIONS_BUILD_LIST})
   add_dependencies(${APP_PROJECT_NAME} revision.h)
 
   if (COA_PLUGIN_HOST AND ${APP_PROJECT_NAME} MATCHES "worldserver")
-    # Produces worldserver.lib (Windows import library); plugins link against it.
+    # Windows: produces worldserver.lib (import library); plugins link against it.
+    # Linux: links with --export-dynamic, so every symbol in the executable is visible to dlopen'ed plugins.
     set_target_properties(${APP_PROJECT_NAME} PROPERTIES ENABLE_EXPORTS ON)
     # Plugins/FixtureGuard.cpp talks to MySQL directly before any pool is opened.
     target_link_libraries(${APP_PROJECT_NAME} PRIVATE mysql)
-    # Functions the known plugins import (generated from their link errors against the SDK).
-    target_sources(${APP_PROJECT_NAME} PRIVATE ${SOURCE_APP_PATH}/Plugins/coa_plugin_exports.def)
+    if (WIN32)
+      # Functions the known plugins import (generated from their link errors against the SDK).
+      target_sources(${APP_PROJECT_NAME} PRIVATE ${SOURCE_APP_PATH}/Plugins/coa_plugin_exports.def)
+    else()
+      # The .def also forces otherwise unreferenced objects of the static libraries into the
+      # executable. On Linux whole archives do that: a plugin may call any core function, not only
+      # the ones worldserver itself happens to use. The list is part of the ABI fingerprint
+      # (COA_PLUGIN_LINUX_WHOLE_ARCHIVES in conf/dist/config.cmake).
+      set(coa_whole_archive_files "")
+      foreach(lib ${COA_PLUGIN_LINUX_WHOLE_ARCHIVES})
+        if (TARGET ${lib})
+          list(APPEND coa_whole_archive_files "$<TARGET_LINKER_FILE:${lib}>")
+        else()
+          message(FATAL_ERROR "COA_PLUGIN_HOST: whole-archive library '${lib}' is not a target.")
+        endif()
+      endforeach()
+      target_link_options(${APP_PROJECT_NAME} PRIVATE
+        "LINKER:--whole-archive" ${coa_whole_archive_files} "LINKER:--no-whole-archive")
+      # Symbols of external static libraries (Boost) that plugins use: kept by naming them.
+      file(STRINGS "${COA_PLUGIN_ABI_EXPORTS_FILE}" coa_forced_symbols REGEX "^[^#].+")
+      foreach(symbol ${coa_forced_symbols})
+        string(STRIP "${symbol}" symbol)
+        target_link_options(${APP_PROJECT_NAME} PRIVATE "LINKER:--undefined=${symbol}")
+      endforeach()
+    endif()
   endif()
 
   target_link_libraries(${APP_PROJECT_NAME}

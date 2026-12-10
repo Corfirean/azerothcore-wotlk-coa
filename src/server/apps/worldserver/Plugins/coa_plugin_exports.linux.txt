@@ -1,0 +1,10 @@
+# Linux counterpart of the third-party part of coa_plugin_exports.def. The core's own static
+# libraries are linked as whole archives (COA_PLUGIN_LINUX_WHOLE_ARCHIVES), so only symbols of
+# external static libraries that plugins call and worldserver itself may not pull in are listed
+# here, one Itanium-mangled name per line. Each becomes -Wl,--undefined=<name>.
+# This file is an input of the ABI fingerprint on Linux.
+
+# boost::thread (SQUID Playerbots starts threads through it)
+_ZN5boost6thread21start_thread_noexceptEv
+_ZN5boost6thread6detachEv
+_ZN5boost6detail16thread_data_baseD2Ev
