@@ -1,14 +1,3 @@
-"""Export the CoA Plugin SDK from a COA_PLUGIN_HOST build tree.
-
-The SDK is self-contained: headers, generated headers, the worldserver import library, the
-static helper libraries plugins need, and a CMake package. Plugins are configured against the
-SDK directory only and never see the core source or build tree.
-
-usage: python -I export_sdk.py <source dir> <build dir> <sdk out dir>
-
-The SDK and the worldserver.exe of the same build form a pair: both carry the same ABI fingerprint, and a
-plugin built against this SDK loads only into that host. CI publishes them together.
-"""
 import hashlib
 import json
 import os
@@ -28,7 +17,6 @@ def ninja_unescape(s):
 
 
 def module_compile_vars(build_dir):
-    """DEFINES / INCLUDES / FLAGS of one translation unit of the static `modules` target."""
     text = open(os.path.join(build_dir, 'build.ninja'), encoding='utf-8', errors='replace').read()
     for block in text.split('\nbuild '):
         head = block.split('\n', 1)[0]
@@ -47,7 +35,7 @@ def module_compile_vars(build_dir):
 
 def split_args(s):
     out, cur, quoted = [], '', False
-    s = s.replace('\\"', '\x01')  # escaped quote inside a -D value: keep it literally
+    s = s.replace('\\"', '\x01')
     for ch in s:
         if ch == '\x01':
             cur += '"'
@@ -68,8 +56,6 @@ def split_args(s):
 def copy_headers(src, dst, recursive):
     count = 0
     if recursive:
-        # A Boost distribution root (the binary installer's, used in CI) also holds libs/, doc/, tools/
-        # with tests, fuzz corpora and deep paths; plugins include only <boost/...>.
         walk_from = src
         if os.path.isfile(os.path.join(src, 'boost', 'version.hpp')) and os.path.isdir(os.path.join(src, 'libs')):
             walk_from = os.path.join(src, 'boost')
@@ -114,7 +100,7 @@ def main():
     for n, inc in enumerate(includes):
         key = norm(inc)
         if key in seen or key.startswith(norm(os.path.join(source, 'modules'))):
-            continue  # other modules' sources are not part of the plugin API
+            continue
         seen.add(key)
         if key.startswith(src_root):
             rel = os.path.relpath(inc, source)
@@ -125,8 +111,6 @@ def main():
             dst = os.path.join(sdk, 'include', 'generated', rel)
             header_count += copy_headers(inc, dst, recursive=False)
         else:
-            # Short on purpose: the SDK is unpacked inside the server folder, Boost alone nests 155
-            # characters deep, and Ninja on Windows stops at 250.
             rel = 'x%d' % n
             if key.startswith(norm(source)):
                 rel = os.path.join('deps', os.path.relpath(inc, source))
@@ -136,11 +120,7 @@ def main():
             sdk_includes.append(os.path.relpath(dst, sdk).replace('\\', '/'))
 
     defines = [d[2:] for d in split_args(v.get('DEFINES', '')) if d.startswith(('-D', '/D'))]
-    # BOOST_ALL_NO_LIB: compiled Boost code a plugin needs (SQUID's boost::thread) is the host's own copy,
-    # exported by worldserver.exe; Boost's auto-link pragmas would pull in a second, conflicting one.
     defines = [d for d in defines if not d.startswith(('ACORE_API_EXPORT_', '_CONF_DIR'))] + ['COA_PLUGIN_SDK', 'BOOST_ALL_NO_LIB']
-    # Output paths and the core's precompiled header (/Yu /Fp /FI of cmake_pch) belong to the host build,
-    # not to the plugin ABI; a plugin given them would look for a PCH that does not exist.
     raw_flags = split_args(v.get('FLAGS', ''))
     flags = []
     skip_next = False
@@ -156,8 +136,6 @@ def main():
         if f.startswith(('/FI', '-FI')) and 'cmake_pch' in f:
             continue
         flags.append(f)
-    # Plugins are built by Ninja in parallel: /Zi makes every object of a target write one shared
-    # PDB (C2471 under load). /Z7 keeps debug info in the objects; it does not affect the ABI.
     flags = ['/Z7' if f in ('/Zi', '-Zi') else f for f in flags]
 
     os.makedirs(os.path.join(sdk, 'lib'))

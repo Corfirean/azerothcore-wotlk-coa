@@ -20,10 +20,6 @@
 
 #ifdef COA_PLUGIN_HOST
 
-// Test support for the plugin boundary. The host and a test plugin evaluate the same list of
-// data symbols; the plugin compares its view (through dllimport) with the host's, entry by
-// entry, and writes to CoaAbiScratch so the host can check the write landed in its own object.
-
 #include "AscensionCoATalentData.h"
 #include "DBCStores.h"
 #include "LootMgr.h"
@@ -38,26 +34,23 @@
 struct CoaAbiCheckEntry
 {
     char const* name;
-    void const* address; // nullptr for value-only entries
+    void const* address;
     uint64_t value;
 };
 
 struct CoaAbiCheckScratch
 {
-    uint32_t magic;     // set by the host
-    uint32_t writes;    // incremented by the plugin
-    uint64_t lastValue; // written by the plugin
+    uint32_t magic;
+    uint32_t writes;
+    uint64_t lastValue;
 };
 
 constexpr uint32_t COA_ABI_CHECK_MAGIC = 0xC0A1AB1Cu;
 
 AC_GAME_API extern CoaAbiCheckScratch CoaAbiScratch;
 
-/// Fills `out` with the host's view; returns the number of entries (at most `capacity`).
 AC_GAME_API std::size_t CoaAbiCheckHostEntries(CoaAbiCheckEntry* out, std::size_t capacity);
 
-// ADDR(symbol): the object's address. VALUE(name, expression): a value read through an accessor
-// (private statics such as World::_stopEvent or RaceMgr::_maxRaces).
 #define COA_ABI_CHECK_LIST(ADDR, VALUE)                                   \
     ADDR(sMapStore)                                                       \
     ADDR(sSpellStore)                                                     \
@@ -90,7 +83,6 @@ AC_GAME_API std::size_t CoaAbiCheckHostEntries(CoaAbiCheckEntry* out, std::size_
     VALUE(Reputation_Cap, ReputationMgr::Reputation_Cap)                  \
     VALUE(PointsInRank_0, ReputationMgr::PointsInRank[0])
 
-/// Expands to code that fills `out` (array of `capacity`) and leaves the count in `n`.
 #define COA_ABI_CHECK_FILL(out, capacity, n)                                                             \
     do                                                                                                    \
     {                                                                                                     \
@@ -107,4 +99,4 @@ AC_GAME_API std::size_t CoaAbiCheckHostEntries(CoaAbiCheckEntry* out, std::size_
 
 #endif
 
-#endif // _COA_PLUGIN_ABI_CHECK_H_
+#endif

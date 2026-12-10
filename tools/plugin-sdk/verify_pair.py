@@ -1,11 +1,3 @@
-"""Check that a worldserver.exe and an exported SDK belong to the same build, and write the pair manifest.
-
-The host records its ABI fingerprint in a `.coapl` section ("COAPLUGIN1|worldserver|<fp>"); the SDK records
-the fingerprint plugins are built with in sdk.json. They must be equal, or every plugin built against this SDK
-would be refused by this host.
-
-usage: python -I verify_pair.py <worldserver.exe> <sdk dir> <manifest out> [--core-sha SHA] [--expect-cl VERSION]
-"""
 import argparse
 import hashlib
 import json

@@ -464,6 +464,8 @@
     "src/server/coa/CoAProbeRelay.h": "client lab addon-message relay: chat hook and line parsing",
     "src/server/coa/CoAProbeRelayCore.cpp": "client lab addon-message relay: chat hook and line parsing",
     "src/server/coa/CoAStatisticQuery.cpp": "answers the client's statistic query packet",
+    "src/server/coa/CoaPluginAbiCheck.cpp": "plugin host ABI boundary test support",
+    "src/server/coa/CoaPluginAbiCheck.h": "plugin host ABI boundary test support",
     "src/server/coa/EsteriaRacials/CoaRacialSync.cpp": "custom race racial spell scripts",
     "src/server/coa/EsteriaRacials/EsteriaRaceIds.h": "custom race racial spell scripts",
     "src/server/coa/EsteriaRacials/broken_racials.cpp": "custom race racial spell scripts",
