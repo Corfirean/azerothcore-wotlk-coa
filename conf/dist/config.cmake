@@ -142,44 +142,37 @@ if(COA_PLUGIN_HOST)
   endif()
 
   # Exact-build ABI fingerprint: plugins built against a different host are refused before
-  # they are loaded. Inputs are written next to the header for diagnostics.
+  # they are loaded. Level A hashes strip comments/whitespace and omit unreferenced CoA
+  # *Data.h/*Policy.h headers so tuning/doc edits do not force plugin rebuilds.
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  set(COA_PLUGIN_ABI_SCRIPT "${CMAKE_SOURCE_DIR}/tools/plugin-sdk/abi_fingerprint.py")
+  set(COA_PLUGIN_EXPORTS_GENERATOR "${CMAKE_SOURCE_DIR}/tools/plugin-sdk/gen_exports_def.py")
+  set(COA_PLUGIN_PINNED_EXPORTS_FILE "${CMAKE_SOURCE_DIR}/src/server/apps/worldserver/Plugins/coa_plugin_exports_pinned.def")
   file(GLOB_RECURSE COA_PLUGIN_ABI_HEADERS LIST_DIRECTORIES false
     "${CMAKE_SOURCE_DIR}/src/common/*.h" "${CMAKE_SOURCE_DIR}/src/server/shared/*.h"
     "${CMAKE_SOURCE_DIR}/src/server/database/*.h" "${CMAKE_SOURCE_DIR}/src/server/game/*.h"
     "${CMAKE_SOURCE_DIR}/src/server/coa/*.h")
-  list(SORT COA_PLUGIN_ABI_HEADERS)
-  set(COA_PLUGIN_ABI_HEADER_DIGESTS "")
-  foreach(header ${COA_PLUGIN_ABI_HEADERS})
-    # Hash with LF line endings: the same commit must give the same fingerprint whatever the
-    # checkout's core.autocrlf (Windows runners convert to CRLF, Linux and most local trees do not).
-    file(READ "${header}" header_text)
-    string(REPLACE "\r\n" "\n" header_text "${header_text}")
-    string(SHA256 header_digest "${header_text}")
-    file(RELATIVE_PATH header_rel "${CMAKE_SOURCE_DIR}" "${header}")
-    string(APPEND COA_PLUGIN_ABI_HEADER_DIGESTS "${header_rel}=${header_digest}\n")
-  endforeach()
-  string(SHA256 COA_PLUGIN_ABI_HEADERS_HASH "${COA_PLUGIN_ABI_HEADER_DIGESTS}")
-  # The exported API is part of the contract too: a plugin built against an SDK whose import library
-  # has a symbol this host does not export would pass the check and fail inside LoadLibrary.
-  set(COA_PLUGIN_EXPORTS_GENERATOR "${CMAKE_SOURCE_DIR}/tools/plugin-sdk/gen_exports_def.py")
-  set(COA_PLUGIN_PINNED_EXPORTS_FILE "${CMAKE_SOURCE_DIR}/src/server/apps/worldserver/Plugins/coa_plugin_exports_pinned.def")
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-    "${COA_PLUGIN_EXPORTS_GENERATOR}" "${COA_PLUGIN_PINNED_EXPORTS_FILE}")
-  file(READ "${COA_PLUGIN_EXPORTS_GENERATOR}" exports_gen_text)
-  string(REPLACE "\r\n" "\n" exports_gen_text "${exports_gen_text}")
-  file(READ "${COA_PLUGIN_PINNED_EXPORTS_FILE}" exports_pinned_text)
-  string(REPLACE "\r\n" "\n" exports_pinned_text "${exports_pinned_text}")
-  string(SHA256 COA_PLUGIN_ABI_EXPORTS_HASH "${exports_gen_text}\n${exports_pinned_text}")
+    ${COA_PLUGIN_ABI_HEADERS} "${COA_PLUGIN_ABI_SCRIPT}" "${COA_PLUGIN_EXPORTS_GENERATOR}" "${COA_PLUGIN_PINNED_EXPORTS_FILE}")
   get_directory_property(COA_PLUGIN_ABI_DEFINES COMPILE_DEFINITIONS)
   string(TOUPPER "${CMAKE_BUILD_TYPE}" COA_PLUGIN_ABI_CONFIG)
-  set(COA_PLUGIN_ABI_INPUTS
-    "pluginApi=1\nplatform=${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}\ncompiler=${CMAKE_CXX_COMPILER_ID}-${CMAKE_CXX_COMPILER_VERSION}\nflags=${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${COA_PLUGIN_ABI_CONFIG}}\ndefines=${COA_PLUGIN_ABI_DEFINES}\nfeatures=MOD_PLAYERBOTS\nheaders=${COA_PLUGIN_ABI_HEADERS_HASH}\nexports=${COA_PLUGIN_ABI_EXPORTS_HASH}\n")
-  string(SHA256 COA_PLUGIN_ABI_FINGERPRINT "${COA_PLUGIN_ABI_INPUTS}")
   set(COA_PLUGIN_ABI_DIR "${CMAKE_BINARY_DIR}/coa_plugin")
-  file(WRITE "${COA_PLUGIN_ABI_DIR}/coa-plugin-abi-inputs.txt" "${COA_PLUGIN_ABI_INPUTS}fingerprint=${COA_PLUGIN_ABI_FINGERPRINT}\n")
-  file(WRITE "${COA_PLUGIN_ABI_DIR}/CoaPluginAbi.h.tmp"
-    "#pragma once\n#define COA_PLUGIN_ABI_FINGERPRINT \"${COA_PLUGIN_ABI_FINGERPRINT}\"\n")
-  configure_file("${COA_PLUGIN_ABI_DIR}/CoaPluginAbi.h.tmp" "${COA_PLUGIN_ABI_DIR}/CoaPluginAbi.h" COPYONLY)
+  execute_process(
+    COMMAND "${Python3_EXECUTABLE}" "${COA_PLUGIN_ABI_SCRIPT}"
+      --source "${CMAKE_SOURCE_DIR}"
+      --out-dir "${COA_PLUGIN_ABI_DIR}"
+      --platform "${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}"
+      --compiler "${CMAKE_CXX_COMPILER_ID}-${CMAKE_CXX_COMPILER_VERSION}"
+      --flags "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${COA_PLUGIN_ABI_CONFIG}}"
+      --defines "${COA_PLUGIN_ABI_DEFINES}"
+      --exports-gen "${COA_PLUGIN_EXPORTS_GENERATOR}"
+      --exports-pinned "${COA_PLUGIN_PINNED_EXPORTS_FILE}"
+    OUTPUT_VARIABLE COA_PLUGIN_ABI_FINGERPRINT
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    RESULT_VARIABLE _coa_abi_rc)
+  if(NOT _coa_abi_rc EQUAL 0 OR NOT COA_PLUGIN_ABI_FINGERPRINT)
+    message(FATAL_ERROR "Failed to compute CoA plugin host ABI fingerprint (exit ${_coa_abi_rc}).")
+  endif()
   include_directories("${COA_PLUGIN_ABI_DIR}")
   message(STATUS "CoA plugin host ABI fingerprint: ${COA_PLUGIN_ABI_FINGERPRINT}")
 endif()
