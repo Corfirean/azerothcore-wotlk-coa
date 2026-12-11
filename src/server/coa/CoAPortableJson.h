@@ -29,8 +29,6 @@ namespace CoAPortableJson
         uint64 Magnitude = 0;
         std::string Text;
         std::vector<Value> Items;
-        // Not std::pair<std::string, Value>: that pair is instantiated while Value is still incomplete, which
-        // libstdc++ 16 (the Linux builder) rejects. A vector of a declared-later struct is valid C++17.
         std::vector<Member> Members;
 
         Value const* Find(std::string_view key) const;
