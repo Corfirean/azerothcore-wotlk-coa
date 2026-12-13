@@ -7088,8 +7088,14 @@ public:
     // Socketless bots do not have an active client UI -- skip heavy appearance/wardrobe packet sync
     if (player->GetSession() && player->GetSession()->IsSocketClosed())
     {
-      std::lock_guard lock(_stateMutex);
-      _playerStates[player->GetGUID().GetCounter()] = state;
+      {
+        std::lock_guard lock(_stateMutex);
+        _playerStates[player->GetGUID().GetCounter()] = state;
+      }
+      auto const& active = state->ActiveAppearances;
+      if (player->GetSession()->IsBot() &&
+          std::any_of(active.begin(), active.end(), [](uint32 id) { return id != 0; }))
+        RefreshVisibleItems(player);
       return;
     }
 
