@@ -1,8 +1,10 @@
+import argparse
 import hashlib
 import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 
 HEADER_EXT = ('.h', '.hpp', '.hh', '.inl', '.ipp', '.tcc')
@@ -20,7 +22,7 @@ def module_compile_vars(build_dir):
     text = open(os.path.join(build_dir, 'build.ninja'), encoding='utf-8', errors='replace').read()
     for block in text.split('\nbuild '):
         head = block.split('\n', 1)[0]
-        if 'modules.dir' in head and head.split(':')[0].endswith('.cpp.obj') and 'CXX_COMPILER' in head:
+        if 'modules.dir' in head and head.split(':')[0].endswith(('.cpp.obj', '.cpp.o')) and 'CXX_COMPILER' in head:
             vars_ = {}
             for line in block.split('\n')[1:]:
                 m = re.match(r'\s+(\w+) = (.*)', line)
@@ -77,23 +79,60 @@ def copy_headers(src, dst, recursive):
     return count
 
 
+def find_file(build, names):
+    for root, _, files in os.walk(build):
+        for name in names:
+            if name in files and os.path.isfile(os.path.join(root, name)):
+                return os.path.join(root, name)
+    return None
+
+
+def clean_linux_flags(raw_flags):
+    flags, skip_next = [], False
+    for f in raw_flags:
+        if skip_next:
+            skip_next = False
+            continue
+        if f in ('-MD', '-MMD', '-fPIE', '-pie', '-Winvalid-pch', '-fpch-instantiate-templates'):
+            continue
+        if f in ('-MT', '-MF', '-MQ', '-o', '-include', '-include-pch'):
+            skip_next = True
+            continue
+        if f == '-Xclang':
+            skip_next = True
+            continue
+        flags.append(f)
+    return flags
+
+
 def main():
-    source, build, sdk = (os.path.abspath(a) for a in sys.argv[1:4])
+    ap = argparse.ArgumentParser()
+    ap.add_argument('source')
+    ap.add_argument('build')
+    ap.add_argument('sdk')
+    ap.add_argument('--toolchain-image', default=os.environ.get('COA_TOOLCHAIN_IMAGE', ''),
+                    help='Linux: the plugin builder image (name@sha256:...) the host was built in')
+    a = ap.parse_args()
+    source, build, sdk = (os.path.abspath(p) for p in (a.source, a.build, a.sdk))
+    linux = sys.platform.startswith('linux')
     if os.path.exists(sdk):
         shutil.rmtree(sdk)
     os.makedirs(sdk)
 
     head, v = module_compile_vars(build)
     includes = [a[2:] for a in split_args(v['INCLUDES']) if a.startswith(('-I', '/I'))]
-    includes += [a for a in split_args(v['INCLUDES']) if not a.startswith(('-I', '/I', '-external'))]
+    includes += [a for a in split_args(v['INCLUDES']) if not a.startswith(('-I', '/I', '-external', '-isystem'))]
     externals = []
     args = split_args(v['INCLUDES'])
-    for i, a in enumerate(args):
-        if a in ('-external:I', '/external:I') and i + 1 < len(args):
-            externals.append(args[i + 1])
-        elif a.startswith(('-external:I', '/external:I')) and len(a) > len('-external:I'):
-            externals.append(a[len('-external:I'):])
+    for i, arg in enumerate(args):
+        for opt in ('-external:I', '/external:I', '-isystem'):
+            if arg == opt and i + 1 < len(args):
+                externals.append(args[i + 1])
+            elif arg.startswith(opt) and len(arg) > len(opt):
+                externals.append(arg[len(opt):])
     includes = [p for p in includes if os.path.isdir(p)] + [p for p in externals if os.path.isdir(p)]
+    if linux:
+        includes = [p for p in includes if not norm(p).startswith('/usr/')]
 
     sdk_includes, header_count, seen = [], 0, set()
     src_root = norm(os.path.join(source, 'src'))
@@ -124,7 +163,7 @@ def main():
     raw_flags = split_args(v.get('FLAGS', ''))
     flags = []
     skip_next = False
-    for f in raw_flags:
+    for f in ([] if linux else raw_flags):
         if skip_next:
             skip_next = False
             continue
@@ -137,19 +176,41 @@ def main():
             continue
         flags.append(f)
     flags = ['/Z7' if f in ('/Zi', '-Zi') else f for f in flags]
+    if linux:
+        flags = clean_linux_flags(raw_flags)
 
     os.makedirs(os.path.join(sdk, 'lib'))
     libs = []
-    for name in ('worldserver.lib', 'fmt.lib'):
-        found = None
-        for root, _, files in os.walk(build):
-            if name in files:
-                found = os.path.join(root, name)
-                break
-        if not found:
-            raise SystemExit('missing ' + name)
-        shutil.copy2(found, os.path.join(sdk, 'lib', name))
-        libs.append('lib/' + name)
+    extra = {}
+    if linux:
+        if not a.toolchain_image:
+            raise SystemExit('Linux SDK needs --toolchain-image (the plugin builder image reference)')
+        host = find_file(build, ['worldserver'])
+        if not host:
+            raise SystemExit('missing worldserver')
+        names = subprocess.run(['nm', '-D', '--defined-only', '--format=just-symbols', host],
+                               check=True, capture_output=True, text=True).stdout.split()
+        exports = os.path.join(sdk, 'lib', 'host-exports.txt')
+        with open(exports, 'w', encoding='utf-8', newline='\n') as f:
+            f.write('\n'.join(sorted(set(names))) + '\n')
+        extra = {
+            'platform': 'linux-x86_64',
+            'builderImage': a.toolchain_image,
+            'hostExports': 'lib/host-exports.txt',
+            'hostExportsCount': len(set(names)),
+            'hostExportsSha256': hashlib.sha256(open(exports, 'rb').read()).hexdigest(),
+        }
+    else:
+        for name in ('worldserver.lib', 'fmt.lib'):
+            found = find_file(build, [name])
+            if not found:
+                raise SystemExit('missing ' + name)
+            shutil.copy2(found, os.path.join(sdk, 'lib', name))
+            libs.append('lib/' + name)
+        extra = {
+            'platform': 'windows-x86_64',
+            'worldserverLibSha256': hashlib.sha256(open(os.path.join(sdk, 'lib', 'worldserver.lib'), 'rb').read()).hexdigest(),
+        }
 
     abi_dir = os.path.join(build, 'coa_plugin')
     abi_inputs = open(os.path.join(abi_dir, 'coa-plugin-abi-inputs.txt'), encoding='utf-8').read()
@@ -179,9 +240,13 @@ def main():
         f.write('function(coa_add_plugin name)\n')
         f.write('  add_library(${name} SHARED ${ARGN})\n')
         f.write('  target_link_libraries(${name} PRIVATE CoA::PluginSDK)\n')
-        f.write('  set_target_properties(${name} PROPERTIES MSVC_RUNTIME_LIBRARY MultiThreadedDLL)\n')
         f.write('  if(MSVC)\n')
+        f.write('    set_target_properties(${name} PROPERTIES MSVC_RUNTIME_LIBRARY MultiThreadedDLL)\n')
         f.write('    target_link_options(${name} PRIVATE "/MAP")\n')
+        f.write('  else()\n')
+        f.write('    set_target_properties(${name} PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET default\n')
+        f.write('      PREFIX "" SKIP_BUILD_RPATH ON INSTALL_RPATH "")\n')
+        f.write('    target_link_options(${name} PRIVATE "LINKER:-z,now" "LINKER:-z,noexecstack" "LINKER:--as-needed")\n')
         f.write('  endif()\n')
         f.write('endfunction()\n')
 
@@ -195,8 +260,8 @@ def main():
         'defines': defines,
         'flags': flags,
         'libs': libs,
-        'worldserverLibSha256': hashlib.sha256(open(os.path.join(sdk, 'lib', 'worldserver.lib'), 'rb').read()).hexdigest(),
     }
+    sdk_json.update(extra)
     json.dump(sdk_json, open(os.path.join(sdk, 'sdk.json'), 'w', encoding='utf-8'), indent=2)
     size = sum(os.path.getsize(os.path.join(r, x)) for r, _, fs in os.walk(sdk) for x in fs)
     print('SDK %s: %d include dirs, %d headers, %.1f MB, fingerprint %s' % (sdk, len(sdk_includes), header_count, size / 1e6, fingerprint))

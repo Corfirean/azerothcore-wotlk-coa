@@ -35,6 +35,7 @@
 #include <condition_variable>
 #include <cstring>
 #include <fstream>
+#include <iostream>
 #include <map>
 #include <mutex>
 #include <set>
@@ -43,8 +44,14 @@
 
 #if AC_PLATFORM == AC_PLATFORM_WINDOWS
 #include <windows.h>
+#elif AC_PLATFORM == AC_PLATFORM_UNIX
+#include "PluginElf.h"
+#include <cstdlib>
+#include <dlfcn.h>
+#include <link.h>
+#include <sys/stat.h>
 #else
-#error "The plugin host spike is Windows-only; the Linux loader is a separate track."
+#error "The plugin host supports Windows and Linux only."
 #endif
 
 namespace fs = std::filesystem;
@@ -56,12 +63,25 @@ using namespace Acore::Plugins;
 #pragma section(".coapl", read)
 #pragma comment(linker, "/INCLUDE:CoaHostAbiSection")
 extern "C" __declspec(allocate(".coapl")) char const CoaHostAbiSection[] = "COAPLUGIN1|worldserver|" COA_PLUGIN_ABI_FINGERPRINT;
+#else
+// An allocated section: strip keeps it, and the manager reads it from the ELF file the same way.
+extern "C" __attribute__((section(".coapl"), used, retain)) char const CoaHostAbiSection[] = "COAPLUGIN1|worldserver|" COA_PLUGIN_ABI_FINGERPRINT;
 #endif
 
 namespace
 {
     // Process exit code used when a plugin phase hangs (see watchdog below).
-    constexpr UINT PLUGIN_HANG_EXIT_CODE = 0xC0A1;
+    constexpr int PLUGIN_HANG_EXIT_CODE = Acore::Plugins::PLUGIN_HANG_EXIT_CODE;
+
+    // Ends the process now: no static destructors, no further hooks. Logs must be synchronous first.
+    [[noreturn]] void EndProcessNow(int code)
+    {
+        std::fflush(nullptr);
+#if AC_PLATFORM == AC_PLATFORM_WINDOWS
+        TerminateProcess(GetCurrentProcess(), static_cast<UINT>(code));
+#endif
+        std::_Exit(code);
+    }
 
     std::string Lower(std::string text)
     {
@@ -106,6 +126,7 @@ namespace
         return out;
     }
 
+#if AC_PLATFORM == AC_PLATFORM_WINDOWS
     bool IsAllowedImport(std::string const& dll)
     {
         std::string const name = Lower(dll);
@@ -255,6 +276,71 @@ namespace
         }
         return false;
     }
+#else
+    // What a plugin needs to load, read from its file: the Linux counterpart of PeInfo.
+    struct PeInfo
+    {
+        bool ok = false;
+        std::string error;
+        std::string section;
+        std::vector<std::string> imports;     // DT_NEEDED
+        std::vector<std::string> hostSymbols; // undefined symbols, resolved against the process
+    };
+
+    PeInfo InspectPe(std::vector<uint8> const& file)
+    {
+        Elf::Info const elf = Elf::Inspect(file, COA_PLUGIN_SECTION);
+        PeInfo info;
+        info.ok = elf.ok;
+        info.error = elf.error;
+        info.section = elf.section;
+        info.imports = elf.needed;
+        info.hostSymbols = elf.hostSymbols;
+        return info;
+    }
+
+    bool IsAllowedImport(std::string const& soname) { return Elf::IsAllowedNeeded(soname); }
+
+    // True when the path is missing or any part of it, up to the plugins directory, is a symlink.
+    bool HasReparsePoint(fs::path const& path, fs::path const& stopAt)
+    {
+        for (fs::path p = path; !p.empty() && p != stopAt.parent_path(); p = p.parent_path())
+        {
+            struct stat st;
+            if (lstat(p.c_str(), &st) != 0)
+                return true;
+            if (S_ISLNK(st.st_mode))
+                return true;
+            if (p == stopAt || p == p.parent_path())
+                break;
+        }
+        return false;
+    }
+
+    // The address range of every PT_LOAD segment of the object loaded at `base`.
+    struct ImageRange { uintptr_t base = 0; uintptr_t begin = 0; uintptr_t end = 0; };
+
+    int FindImageRange(dl_phdr_info* info, std::size_t, void* data)
+    {
+        auto* range = static_cast<ImageRange*>(data);
+        if (info->dlpi_addr != range->base)
+            return 0;
+        uintptr_t lo = UINTPTR_MAX, hi = 0;
+        for (ElfW(Half) i = 0; i < info->dlpi_phnum; ++i)
+        {
+            ElfW(Phdr) const& ph = info->dlpi_phdr[i];
+            if (ph.p_type != PT_LOAD)
+                continue;
+            lo = std::min<uintptr_t>(lo, info->dlpi_addr + ph.p_vaddr);
+            hi = std::max<uintptr_t>(hi, info->dlpi_addr + ph.p_vaddr + ph.p_memsz);
+        }
+        if (hi == 0)
+            return 0;
+        range->begin = lo;
+        range->end = hi;
+        return 1;
+    }
+#endif
 
     // Watchdog for synchronous plugin calls. A hung call cannot be interrupted safely inside the
     // process. Before the realm is announced the whole process is terminated (nothing has been
@@ -278,7 +364,7 @@ namespace
                     }
                     LOG_FATAL("server.plugins", "Plugin call '{}' did not return within {}s; terminating the process (no saving, no further hooks).", _what, limit.count());
                     sLog->SetSynchronous();
-                    TerminateProcess(GetCurrentProcess(), PLUGIN_HANG_EXIT_CODE);
+                    EndProcessNow(PLUGIN_HANG_EXIT_CODE);
                 }
             });
         }
@@ -409,10 +495,16 @@ PluginManager* PluginManager::instance()
 
 fs::path PluginManager::DefaultDirectory()
 {
+#if AC_PLATFORM == AC_PLATFORM_WINDOWS
     std::wstring buffer(32768, L'\0');
     DWORD const length = GetModuleFileNameW(nullptr, buffer.data(), DWORD(buffer.size()));
     buffer.resize(length);
     return fs::path(buffer).parent_path() / "plugins";
+#else
+    std::error_code ec;
+    fs::path const exe = fs::read_symlink("/proc/self/exe", ec);
+    return (ec ? fs::current_path() : exe.parent_path()) / "plugins";
+#endif
 }
 
 void PluginManager::Fail(Plugin& plugin, State state, std::string reason)
@@ -492,7 +584,7 @@ bool PluginManager::CheckBeforeLoad(Plugin& plugin) const
     // Checked on the path as written: canonicalisation would already have resolved a junction.
     if (HasReparsePoint(fs::absolute(plugin.path).lexically_normal(), fs::absolute(_dir).lexically_normal()))
     {
-        plugin.reason = "path is missing or contains a reparse point (symlink/junction)";
+        plugin.reason = "path is missing or contains a reparse point or symlink";
         return false;
     }
 
@@ -514,7 +606,11 @@ bool PluginManager::CheckBeforeLoad(Plugin& plugin) const
     PeInfo const pe = InspectPe(bytes);
     if (!pe.ok)
     {
+#if AC_PLATFORM == AC_PLATFORM_WINDOWS
         plugin.reason = "PE inspection failed: " + pe.error;
+#else
+        plugin.reason = "ELF inspection failed: " + pe.error;
+#endif
         return false;
     }
 
@@ -539,11 +635,19 @@ bool PluginManager::CheckBeforeLoad(Plugin& plugin) const
     // The export set is not part of the fingerprint (it can grow without a header change), so
     // every name the plugin imports from the host is looked up here: a missing one is reported by
     // name instead of the loader's bare "procedure not found", and no plugin code runs.
-    HMODULE const host = GetModuleHandleW(nullptr);
     std::vector<std::string> missing;
+#if AC_PLATFORM == AC_PLATFORM_WINDOWS
+    HMODULE const host = GetModuleHandleW(nullptr);
     for (std::string const& symbol : pe.hostSymbols)
         if (symbol.empty() || symbol[0] == '#' || !GetProcAddress(host, symbol.c_str()))
             missing.push_back(symbol);
+#else
+    // The global scope: worldserver (built with --export-dynamic) and the runtimes it loaded.
+    void* const process = dlopen(nullptr, RTLD_NOW);
+    for (std::string const& symbol : pe.hostSymbols)
+        if (!process || !dlsym(process, symbol.c_str()))
+            missing.push_back(symbol);
+#endif
     if (!missing.empty())
     {
         plugin.reason = "needs " + std::to_string(missing.size()) + " export(s) this worldserver does not have, first: " + missing.front();
@@ -669,6 +773,67 @@ void PluginManager::Unlink(Plugin& plugin, bool deleteScripts)
     LOG_WARN("server.plugins", "Plugin '{}': unlinked {} registered script(s) (deleted: {}).", plugin.id, removed, deleteScripts);
 }
 
+bool PluginManager::OpenImage(Plugin& plugin)
+{
+#if AC_PLATFORM == AC_PLATFORM_WINDOWS
+    HMODULE module = LoadLibraryExW(plugin.path.c_str(), nullptr,
+        LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!module)
+    {
+        Fail(plugin, State::LoadFailed, "LoadLibraryExW failed, error " + std::to_string(GetLastError()));
+        return false;
+    }
+
+    // Handles are kept for the life of the process; there is no FreeLibrary.
+    plugin.module = module;
+    plugin.imageBegin = reinterpret_cast<uintptr_t>(module);
+    auto const* dos = reinterpret_cast<IMAGE_DOS_HEADER const*>(module);
+    auto const* nt = reinterpret_cast<IMAGE_NT_HEADERS64 const*>(reinterpret_cast<uint8 const*>(module) + dos->e_lfanew);
+    plugin.imageEnd = plugin.imageBegin + nt->OptionalHeader.SizeOfImage;
+
+    auto query = reinterpret_cast<CoaPluginQueryFn>(GetProcAddress(module, COA_PLUGIN_QUERY_SYMBOL));
+#else
+    // RTLD_LOCAL: one plugin's symbols are never used to resolve another's. RTLD_NODELETE: the
+    // image stays mapped until the process exits, like on Windows. Never RTLD_DEEPBIND: the
+    // plugin must share the host's singletons, typeinfo and inline statics.
+    void* module = dlopen(plugin.path.c_str(), RTLD_NOW | RTLD_LOCAL | RTLD_NODELETE);
+    if (!module)
+    {
+        char const* error = dlerror();
+        Fail(plugin, State::LoadFailed, std::string("dlopen failed: ") + (error ? error : "unknown error"));
+        return false;
+    }
+    plugin.module = module;
+
+    link_map* map = nullptr;
+    ImageRange range;
+    if (dlinfo(module, RTLD_DI_LINKMAP, &map) == 0 && map)
+    {
+        range.base = map->l_addr;
+        dl_iterate_phdr(&FindImageRange, &range);
+    }
+    if (!range.end)
+    {
+        Fail(plugin, State::LoadFailed, "could not find the loaded image's address range");
+        return false;
+    }
+    plugin.imageBegin = range.begin;
+    plugin.imageEnd = range.end;
+
+    auto query = reinterpret_cast<CoaPluginQueryFn>(dlsym(module, COA_PLUGIN_QUERY_SYMBOL));
+#endif
+    CoaPluginDescriptor const* d = query ? query() : nullptr;
+    if (!d || d->structSize < sizeof(CoaPluginDescriptor) || d->apiVersion != COA_PLUGIN_API_VERSION
+        || !d->id || plugin.id != d->id || !d->abiFingerprint || std::strcmp(d->abiFingerprint, COA_PLUGIN_ABI_FINGERPRINT) != 0
+        || !d->registerScripts || !d->onStartup || !d->onStopping || !d->onDrainBeforeDbClose || !d->onFinalize || !d->lastError)
+    {
+        Fail(plugin, State::LoadFailed, "invalid or mismatching CoaPluginQuery descriptor");
+        return false;
+    }
+    plugin.descriptor = d;
+    return true;
+}
+
 void PluginManager::LoadAndRegister()
 {
     _phase = "register";
@@ -688,31 +853,9 @@ void PluginManager::LoadAndRegister()
         }
 
         auto const begin = std::chrono::steady_clock::now();
-        HMODULE module = LoadLibraryExW(plugin.path.c_str(), nullptr,
-            LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
-        if (!module)
-        {
-            Fail(plugin, State::LoadFailed, "LoadLibraryExW failed, error " + std::to_string(GetLastError()));
+        if (!OpenImage(plugin))
             continue;
-        }
-
-        // Handles are kept for the life of the process; there is no FreeLibrary.
-        plugin.module = module;
-        plugin.imageBegin = reinterpret_cast<uintptr_t>(module);
-        auto const* dos = reinterpret_cast<IMAGE_DOS_HEADER const*>(module);
-        auto const* nt = reinterpret_cast<IMAGE_NT_HEADERS64 const*>(reinterpret_cast<uint8 const*>(module) + dos->e_lfanew);
-        plugin.imageEnd = plugin.imageBegin + nt->OptionalHeader.SizeOfImage;
-
-        auto query = reinterpret_cast<CoaPluginQueryFn>(GetProcAddress(module, COA_PLUGIN_QUERY_SYMBOL));
-        CoaPluginDescriptor const* d = query ? query() : nullptr;
-        if (!d || d->structSize < sizeof(CoaPluginDescriptor) || d->apiVersion != COA_PLUGIN_API_VERSION
-            || !d->id || plugin.id != d->id || !d->abiFingerprint || std::strcmp(d->abiFingerprint, COA_PLUGIN_ABI_FINGERPRINT) != 0
-            || !d->registerScripts || !d->onStartup || !d->onStopping || !d->onDrainBeforeDbClose || !d->onFinalize || !d->lastError)
-        {
-            Fail(plugin, State::LoadFailed, "invalid or mismatching CoaPluginQuery descriptor");
-            continue;
-        }
-        plugin.descriptor = d;
+        CoaPluginDescriptor const* d = plugin.descriptor;
 
         CoaPluginStatus const status = d->registerScripts();
         plugin.loadMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count();
@@ -906,6 +1049,11 @@ void PluginManager::BeforeProcessExit(int exitCode)
     int32 const mode = sConfigMgr->GetOption<int32>("Plugins.ExitMode", 0, false);
     if (mode == 2)
     {
+#if AC_PLATFORM == AC_PLATFORM_UNIX
+        // Images are loaded with RTLD_NODELETE and cannot be unloaded. On Linux a plugin's static
+        // destructors run before the host's (registered later through __cxa_atexit), so mode 0 is safe.
+        LOG_INFO("server.plugins", "Plugins.ExitMode = 2 has no effect on Linux (plugin images are never unloaded).");
+#else
         // Diagnostic only. The world, the scripts and the databases are gone; nothing calls into a plugin now.
         for (auto it = _plugins.rbegin(); it != _plugins.rend(); ++it)
         {
@@ -919,13 +1067,13 @@ void PluginManager::BeforeProcessExit(int exitCode)
                 LOG_WARN("server.plugins", "Plugin '{}': image still loaded after FreeLibrary (another reference holds it); its statics run at process exit.", it->id);
             it->module = nullptr;
         }
+#endif
     }
     else if (mode == 1)
     {
         LOG_INFO("server.plugins", "Ending the process without static destructors (Plugins.ExitMode = 1), exit code {}.", exitCode);
         sLog->SetSynchronous();
-        std::fflush(nullptr);
-        TerminateProcess(GetCurrentProcess(), static_cast<UINT>(exitCode));
+        EndProcessNow(exitCode);
     }
 }
 
@@ -963,11 +1111,50 @@ void PluginManager::LogHostAddresses() const
         sScriptMgr->GetScriptCount());
 }
 
+int PluginManager::CheckOnly(fs::path const& pluginsDir)
+{
+    // No configuration, logging or database: only the file checks of Prepare and the image load
+    // with the descriptor query. registerScripts is not called. CI runs this against freshly built
+    // plugins; the result goes to stdout so the real plugins/plugin-boot-report.json is untouched.
+    _phase = "check";
+    _dir = pluginsDir;
+    bool const listed = ReadLock(_dir / "plugins.lock") && ResolveOrder();
+    if (listed)
+    {
+        for (Plugin& plugin : _plugins)
+        {
+            if (plugin.state != State::Listed)
+                continue;
+            if (!CheckBeforeLoad(plugin))
+            {
+                Fail(plugin, State::Rejected, plugin.reason);
+                continue;
+            }
+            if (OpenImage(plugin))
+                plugin.reason = std::string("loaded (check only), version ") + plugin.descriptor->version;
+        }
+    }
+    std::cout << ReportJson("check");
+    return listed && !_failed ? 0 : 1;
+}
+
 void PluginManager::WriteReport(char const* phase) const
 {
     if (_dir.empty())
         return;
 
+    std::string const report = ReportJson(phase);
+    fs::path const tmp = _dir / "plugin-boot-report.json.tmp";
+    {
+        std::ofstream file(tmp, std::ios::binary | std::ios::trunc);
+        file << report;
+    }
+    std::error_code ec;
+    fs::rename(tmp, _dir / "plugin-boot-report.json", ec);
+}
+
+std::string PluginManager::ReportJson(char const* phase) const
+{
     std::ostringstream out;
     out << "{\n  \"schema\": 1,\n  \"phase\": \"" << JsonEscape(phase) << "\",\n";
     out << "  \"hostAbiFingerprint\": \"" << COA_PLUGIN_ABI_FINGERPRINT << "\",\n";
@@ -985,14 +1172,7 @@ void PluginManager::WriteReport(char const* phase) const
         out << "]}";
     }
     out << "\n  ]\n}\n";
-
-    fs::path const tmp = _dir / "plugin-boot-report.json.tmp";
-    {
-        std::ofstream file(tmp, std::ios::binary | std::ios::trunc);
-        file << out.str();
-    }
-    std::error_code ec;
-    fs::rename(tmp, _dir / "plugin-boot-report.json", ec);
+    return out.str();
 }
 
 #endif // COA_PLUGIN_HOST

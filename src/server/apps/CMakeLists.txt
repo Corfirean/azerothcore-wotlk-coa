@@ -135,11 +135,26 @@ foreach(APPLICATION_NAME ${APPLICATIONS_BUILD_LIST})
   add_dependencies(${APP_PROJECT_NAME} revision.h)
 
   if (COA_PLUGIN_HOST AND ${APP_PROJECT_NAME} MATCHES "worldserver")
-    # Produces worldserver.lib (Windows import library); plugins link against it.
+    # Windows: produces worldserver.lib (import library); plugins link against it.
+    # Linux: links with --export-dynamic, so every symbol in the executable is visible to dlopen'ed plugins.
     set_target_properties(${APP_PROJECT_NAME} PROPERTIES ENABLE_EXPORTS ON)
     # Plugins/FixtureGuard.cpp talks to MySQL directly before any pool is opened.
     target_link_libraries(${APP_PROJECT_NAME} PRIVATE mysql)
-    # Export table (/DEF:...) is generated at build time in root CMakeLists.txt after all static libs exist.
+    if (WIN32)
+      # Export table (/DEF:...) is generated at build time in root CMakeLists.txt after all static libs exist.
+    else()
+      set(coa_whole_archive_files "")
+      foreach(lib ${COA_PLUGIN_LINUX_WHOLE_ARCHIVES})
+        list(APPEND coa_whole_archive_files "$<TARGET_LINKER_FILE:${lib}>")
+      endforeach()
+      target_link_options(${APP_PROJECT_NAME} PRIVATE
+        "LINKER:--whole-archive" ${coa_whole_archive_files} "LINKER:--no-whole-archive")
+      file(STRINGS "${COA_PLUGIN_ABI_EXPORTS_FILE}" coa_forced_symbols REGEX "^[^#].+")
+      foreach(symbol ${coa_forced_symbols})
+        string(STRIP "${symbol}" symbol)
+        target_link_options(${APP_PROJECT_NAME} PRIVATE "LINKER:--undefined=${symbol}")
+      endforeach()
+    endif()
   endif()
 
   target_link_libraries(${APP_PROJECT_NAME}

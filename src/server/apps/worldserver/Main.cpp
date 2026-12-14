@@ -138,6 +138,14 @@ int main(int argc, char** argv)
     if (vm.count("help") || vm.count("version"))
         return 0;
 
+#ifdef COA_PLUGIN_HOST
+    if (vm.count("plugins-check"))
+    {
+        fs::path dir = vm["plugins-check"].as<fs::path>();
+        return sPluginMgr->CheckOnly(dir.empty() ? Acore::Plugins::PluginManager::DefaultDirectory() : dir);
+    }
+#endif
+
 #if AC_PLATFORM == AC_PLATFORM_WINDOWS
     if (configService.compare("install") == 0)
         return WinServiceInstall() == true ? 0 : 1;
@@ -826,6 +834,10 @@ variables_map GetConsoleArguments(int argc, char** argv, fs::path& configFile, [
         ("dry-run,d", "Dry run")
         ("config,c", value<fs::path>(&configFile)->default_value(fs::path(sConfigMgr->GetConfigPath() + std::string(_ACORE_CORE_CONFIG))), "use <arg> as configuration file")
         ("config-policy", value<std::string>()->value_name("policy"), "override config severity policy (e.g. default=skip,critical_option=fatal)");
+#ifdef COA_PLUGIN_HOST
+    all.add_options()
+        ("plugins-check", value<fs::path>()->implicit_value(fs::path(), "")->value_name("dir"), "check and load the plugins listed in <dir>/plugins.lock (default: the plugins folder) without starting the world; prints JSON");
+#endif
 
 #if AC_PLATFORM == AC_PLATFORM_WINDOWS
     options_description win("Windows platform specific options");

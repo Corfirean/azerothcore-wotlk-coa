@@ -165,11 +165,19 @@ def compute_abi(
     compiler: str,
     flags: str,
     defines: str,
-    exports_gen: pathlib.Path,
-    exports_pinned: pathlib.Path,
+    exports_gen: pathlib.Path | None = None,
+    exports_pinned: pathlib.Path | None = None,
+    exports_file: pathlib.Path | None = None,
+    link: str = "",
+    toolchain: str = "",
 ) -> tuple[str, int, int]:
     headers_hash, included_count, excluded_count = compute_headers_hash(source_root)
-    exports_payload = lf_text(exports_gen) + "\n" + lf_text(exports_pinned)
+    if exports_file is not None:
+        exports_payload = lf_text(exports_file)
+    elif exports_gen is not None and exports_pinned is not None:
+        exports_payload = lf_text(exports_gen) + "\n" + lf_text(exports_pinned)
+    else:
+        raise ValueError("Either --exports-file or both --exports-gen and --exports-pinned must be provided.")
     exports_hash = hashlib.sha256(exports_payload.encode("utf-8")).hexdigest()
 
     abi_inputs = (
@@ -182,6 +190,8 @@ def compute_abi(
         f"headers={headers_hash}\n"
         f"exports={exports_hash}\n"
     )
+    if link or toolchain:
+        abi_inputs += f"link={link}\ntoolchain={toolchain}\n"
     fingerprint = hashlib.sha256(abi_inputs.encode("utf-8")).hexdigest()
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -201,8 +211,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--compiler", required=True)
     parser.add_argument("--flags", default="")
     parser.add_argument("--defines", default="")
-    parser.add_argument("--exports-gen", required=True, type=pathlib.Path)
-    parser.add_argument("--exports-pinned", required=True, type=pathlib.Path)
+    parser.add_argument("--exports-gen", type=pathlib.Path)
+    parser.add_argument("--exports-pinned", type=pathlib.Path)
+    parser.add_argument("--exports-file", type=pathlib.Path)
+    parser.add_argument("--link", default="")
+    parser.add_argument("--toolchain", default="")
     args = parser.parse_args(argv)
 
     fingerprint, _, _ = compute_abi(
@@ -212,8 +225,11 @@ def main(argv: list[str] | None = None) -> int:
         args.compiler,
         args.flags,
         args.defines,
-        args.exports_gen,
-        args.exports_pinned,
+        exports_gen=args.exports_gen,
+        exports_pinned=args.exports_pinned,
+        exports_file=args.exports_file,
+        link=args.link,
+        toolchain=args.toolchain,
     )
     print(fingerprint)
     return 0

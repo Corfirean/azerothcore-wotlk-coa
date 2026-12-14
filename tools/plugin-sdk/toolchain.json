@@ -1,7 +1,14 @@
 {
-  "schema": 1,
-  "comment": "The one toolchain plugin hosts (worldserver.exe + SDK) are built with. The manager installs the same MSVC toolset on users' PCs so plugins are compiled by the compiler that built the host.",
+  "schema": 2,
+  "comment": "The one toolchain plugin hosts (worldserver + SDK) are built with, per platform. Windows: the manager installs the same MSVC toolset on users' PCs. Linux: the manager compiles plugins in the same builder image, pulled by digest. The top-level runner/msvcToolset/clVersion keys are the Windows pin (schema 1 readers).",
   "runner": "windows-2025",
   "msvcToolset": "14.44",
-  "clVersion": "19.44.35230.0"
+  "clVersion": "19.44.35230.0",
+  "linux": {
+    "image": "ghcr.io/corfirean/coa-plugin-builder",
+    "digest": "",
+    "compiler": "Clang-21.1.8",
+    "base": "ubuntu:26.04@sha256:f144425ff09be612d6d9ad965196e9cdc23dae1f42110a8a11a3e9a8198759f7",
+    "dockerfile": "Corfirean/coa-server-build docker/Dockerfile.plugin-builder"
+  }
 }

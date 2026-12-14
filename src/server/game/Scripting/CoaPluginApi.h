@@ -73,7 +73,9 @@ extern "C"
 #  define COA_PLUGIN_KEEP_SECTION __pragma(comment(linker, "/INCLUDE:CoaPluginAbiSection"))
 #else
 #  define COA_PLUGIN_EXPORT extern "C" __attribute__((visibility("default")))
-#  define COA_PLUGIN_SECTION_ATTR __attribute__((section(".note.coa.plugin"), used))
+// The same section name as on Windows: the host and the manager read ".coapl" on both platforms.
+// "retain" keeps it through --gc-sections; it is allocated, so strip keeps it too.
+#  define COA_PLUGIN_SECTION_ATTR __attribute__((section(".coapl"), used, retain))
 #  define COA_PLUGIN_KEEP_SECTION
 #endif
 

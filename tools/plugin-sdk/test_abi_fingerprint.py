@@ -73,6 +73,40 @@ class AbiFingerprintTests(unittest.TestCase):
         self.assertNotIn("drop me", stripped)
         self.assertNotIn("block", stripped)
 
+    def test_linux_exports_file_link_and_toolchain_affect_fingerprint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "src"
+            out = pathlib.Path(tmp) / "out"
+            self._write(root, "src/server/game/Player.h", "struct Player { int hp; };\n")
+            self._write(root, "src/server/apps/worldserver/Plugins/coa_plugin_exports.linux.txt", "_Z3foov\n")
+            exports = root / "src/server/apps/worldserver/Plugins/coa_plugin_exports.linux.txt"
+            fp_base, _, _ = abi_fingerprint.compute_abi(
+                root,
+                out,
+                platform="Linux-x86_64",
+                compiler="Clang-21.1.8",
+                flags="-O2",
+                defines="COA_PLUGIN_HOST",
+                exports_file=exports,
+                link="whole-archive=common;shared;database;game;coa",
+                toolchain="ghcr.io/corfirean/coa-plugin-builder@sha256:abc",
+            )
+            abi_text = (out / "coa-plugin-abi-inputs.txt").read_text(encoding="utf-8")
+            self.assertIn("link=whole-archive=common;shared;database;game;coa\n", abi_text)
+            self.assertIn("toolchain=ghcr.io/corfirean/coa-plugin-builder@sha256:abc\n", abi_text)
+            fp_tc2, _, _ = abi_fingerprint.compute_abi(
+                root,
+                out,
+                platform="Linux-x86_64",
+                compiler="Clang-21.1.8",
+                flags="-O2",
+                defines="COA_PLUGIN_HOST",
+                exports_file=exports,
+                link="whole-archive=common;shared;database;game;coa",
+                toolchain="ghcr.io/corfirean/coa-plugin-builder@sha256:def",
+            )
+            self.assertNotEqual(fp_base, fp_tc2)
+
 
 if __name__ == "__main__":
     unittest.main()
