@@ -11,9 +11,12 @@ namespace KyrianHover
     void EndForCharge(Player* player);
 
     constexpr std::uint8_t Race = 107;
-    constexpr std::uint8_t QirajiRace = 88;     // the Qiraji fly with the same wings
-    constexpr bool IsHoverRace(std::uint8_t race) { return race == Race || race == QirajiRace; }
+    constexpr std::uint8_t HarpyRace = 56;
+    constexpr std::uint8_t QirajiRace = 88;
+    constexpr bool IsHoverRace(std::uint8_t race) { return race == Race || race == QirajiRace || race == HarpyRace; }
     constexpr std::uint32_t Ability = 111100;
+    constexpr std::uint32_t HarpyAbility = 15000565;
+    constexpr std::uint32_t AbilityFor(std::uint8_t race) { return race == HarpyRace ? HarpyAbility : Ability; }
     constexpr std::uint32_t Wings = 111101;
     constexpr std::uint32_t StunImmunity = 111102;
     constexpr std::uint32_t Descent = 111103;

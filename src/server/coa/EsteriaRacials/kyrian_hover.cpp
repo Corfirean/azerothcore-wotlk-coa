@@ -51,9 +51,10 @@ namespace
         if (player->IsAlive() && IsGrounded(player) && !player->IsInWater()
             && !player->IsMounted() && !player->GetVehicle() && !player->IsInFlight())
             player->HandleEmoteCommand(EMOTE_ONESHOT_LAND);
-        player->AddSpellCooldown(Ability, 0, Cooldown, true);
+        uint32 const ability = AbilityFor(player->getRace(true));
+        player->AddSpellCooldown(ability, 0, Cooldown, true);
         WorldPacket packet;
-        player->BuildCooldownPacket(packet, SPELL_COOLDOWN_FLAG_NONE, Ability, Cooldown);
+        player->BuildCooldownPacket(packet, SPELL_COOLDOWN_FLAG_NONE, ability, Cooldown);
         player->SendDirectMessage(&packet);
     }
 
@@ -95,7 +96,7 @@ public:
         if (!IsHoverRace(player->getRace(true)))
             return;
 
-        player->learnSpell(Ability);
+        player->learnSpell(AbilityFor(player->getRace(true)));
         if (player->HasAura(Wings) || player->HasAura(Descent))
         {
             HoverData* data = player->CustomData.GetDefault<HoverData>("KyrianHover");

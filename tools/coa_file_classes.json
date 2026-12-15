@@ -524,6 +524,7 @@
     "src/server/coa/EsteriaRacials/race_racials_generated.h": "custom race racial spell scripts",
     "src/server/coa/EsteriaRacials/snagtooth_racials.cpp": "custom race racial spell scripts",
     "src/server/coa/EsteriaRacials/titan_aegis.cpp": "custom race racial spell scripts",
+    "src/server/coa/EsteriaRacials/tsq_racials.cpp": "custom race racial spell scripts",
     "src/server/coa/EsteriaRacials/venthyr_racials.cpp": "custom race racial spell scripts"
   }
 }

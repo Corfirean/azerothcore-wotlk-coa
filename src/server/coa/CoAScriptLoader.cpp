@@ -99,6 +99,7 @@ void AddSC_CoABossLeash();
 void AddSC_kyrian_hover();
 void AddSC_gilgoblin_racials();
 void AddSC_snagtooth_racials();
+void AddSC_tsq_racials();
 void AddSC_kyrian_racials();
 void AddSC_venthyr_racials();
 void AddSC_CoACreatureScaling();
@@ -1015,6 +1016,7 @@ void AddCoAScripts()
     AddSC_kyrian_hover();
     AddSC_gilgoblin_racials();
     AddSC_snagtooth_racials();
+    AddSC_tsq_racials();
     AddSC_kyrian_racials();
     AddSC_venthyr_racials();
     AddSC_CoACreatureScaling();
