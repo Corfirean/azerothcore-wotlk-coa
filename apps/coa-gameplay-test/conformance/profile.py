@@ -2,12 +2,13 @@ from functools import lru_cache
 import hashlib
 import json
 from pathlib import Path
+import pickle
 import re
 from typing import Mapping
 
-from classes import PROGRESSION_HEADER, reached_replacement_ranks
-from tooltip import (BONUS_HEALING, BONUS_HEALING_READER, DAMAGE_MULTIPLIER_READER, MAX_MANA_VARIABLE,
-                     SKILL_PER_LEVEL, TOKEN_READS, CasterStats)
+from classes import PROGRESSION_HEADER, reached_class_ranks
+from tooltip import (BONUS_HEALING, BONUS_HEALING_READER, DAMAGE_MULTIPLIER_READER, KNOWN_AURA_FACTORS,
+                     MAX_MANA_VARIABLE, SKILL_PER_LEVEL, TOKEN_READS, CasterStats)
 
 CLASSES_DIR = Path(__file__).resolve().parent / 'classes'
 FIXTURE_CLASSES_DIR = Path(__file__).resolve().parent / 'fixtures' / 'classes'
@@ -18,6 +19,9 @@ UNBOUNDED = 10**15
 SPELL_POWER_SCHOOLS = range(1, 7)
 STATS = range(5)
 CASTER = 'caster'
+PVE_MODE_SPELL = 9931032
+HIGH_RISK_SPELL = 1004019
+WAR_MODE_SPELL = 1004119
 POWER_MANA = 0
 MAX_MANA_LABEL = 'max_power 0'
 MAX_MANA_TOKEN = re.compile(r'\$' + MAX_MANA_VARIABLE + r'(?![0-9])')
@@ -87,6 +91,7 @@ def probe_aura_label(spell_id: int) -> str:
 CLAUSE_LEDGER_SUFFIX = '_clauses'
 CONSUMPTION_SUFFIX = '_consumption'
 SPELL_DBC = 'Spell.dbc'
+PARSED_CLASS_FILES: dict[Path, tuple[str, object, bytes]] = {}
 
 
 class DbcSetMismatch(ValueError):
@@ -252,10 +257,21 @@ def server_requirement(class_file: dict, spell_id: int, requirement: Mapping[str
     return {**requirement, INVENTORY_TYPE_MASK_FIELD: entry['mask']}
 
 
+def parsed_class_file(path: Path) -> tuple[str, object, bytes]:
+    text = path.read_text(encoding='utf-8')
+    parsed = PARSED_CLASS_FILES.get(path)
+    if parsed is None or parsed[0] != text:
+        class_file = json.loads(text)
+        parsed = (text, class_file['class_id'], pickle.dumps(class_file, protocol=pickle.HIGHEST_PROTOCOL))
+        PARSED_CLASS_FILES[path] = parsed
+    return parsed
+
+
 def class_file_among(paths: list[Path], class_id: int) -> dict:
     for path in paths:
-        class_file = json.loads(path.read_text(encoding='utf-8'))
-        if class_file['class_id'] == class_id:
+        _, file_class_id, pickled = parsed_class_file(path)
+        if file_class_id == class_id:
+            class_file = pickle.loads(pickled)
             if 'dbc_dir' in class_file:
                 server_dbc_dir(class_file['dbc_dir'])
             if 'weapon_sets' in class_file:
@@ -295,6 +311,13 @@ def equipped_weapons(class_file: dict) -> list[tuple[dict, int]]:
         return [(weapon, weapon.get('slot', EQUIPMENT_SLOT_MAIN_HAND))] if weapon else []
     hands = class_file['weapon_sets'][class_file['weapon_set']]
     return [(hands[hand], slot) for hand, slot in WEAPON_SET_HANDS if hands.get(hand)]
+
+
+def pvp_steps(actor: str) -> list[dict]:
+    return [{'action': 'set_aura', 'actor': actor, 'spell': PVE_MODE_SPELL, 'stacks': 0},
+            {'action': 'set_aura', 'actor': actor, 'spell': HIGH_RISK_SPELL, 'stacks': 0},
+            {'action': 'set_aura', 'actor': actor, 'spell': WAR_MODE_SPELL, 'stacks': 1},
+            {'action': 'pvp', 'actor': actor, 'enabled': True}]
 
 
 def base_steps(class_file: dict) -> list[dict]:
@@ -497,12 +520,23 @@ def bonus_healing_label(class_file: dict) -> str | None:
     return None if entry is None else f'healing_power {entry["school"]}'
 
 
+def character_level_points(class_file: dict) -> frozenset[int]:
+    entries = class_file.get('character_level_points', [])
+    if any(not entry.get('citation') for entry in entries):
+        raise ValueError('character_level_points: every entry needs a citation')
+    return frozenset(entry['spell'] for entry in entries)
+
+
 def character_of(class_file: dict, skills: dict[int, float]) -> dict:
+    reads = token_reads(class_file)
     return {'level': class_file['level'], 'skills': skills, 'weapon_subclass': weapon_subclass(class_file),
             'race': class_file.get('race'), 'class_id': class_file.get('class_id'),
-            'token_reads': token_reads(class_file), 'readers': frozenset(tooltip_readers(class_file)),
-            'replacement_ranks': reached_replacement_ranks(PROGRESSION_HEADER, class_file.get('class_id'),
-                                                           class_file['level'])}
+            'token_reads': reads, 'readers': frozenset(tooltip_readers(class_file)),
+            'character_level_points': character_level_points(class_file),
+            'replacement_ranks': reached_class_ranks(class_file.get('dbc_dir', DBC_DIR), PROGRESSION_HEADER,
+                                                     class_file),
+            'known_auras': (frozenset(class_file.get('known_auras', [])) if KNOWN_AURA_FACTORS in reads
+                            else frozenset())}
 
 
 def caster_stats_from(measured: Mapping[str, float], class_file: dict,
@@ -526,9 +560,21 @@ def max_mana_steps(texts) -> list[dict]:
     return [measurement(MAX_MANA_LABEL, CASTER, 'max_power', power=POWER_MANA)]
 
 
-def bonus_healing_steps(class_file: dict, texts) -> list[dict]:
+def reader_healing_power_steps(class_file: dict) -> list[dict]:
     label = bonus_healing_label(class_file)
-    if label is None or not any(BONUS_HEALING_TOKEN.search(text) for text in texts):
+    if label is None:
         return []
     school = tooltip_readers(class_file)[BONUS_HEALING_READER]['school']
     return [measurement(label, CASTER, 'healing_power', school=school)]
+
+
+def bonus_healing_steps(class_file: dict, texts) -> list[dict]:
+    if not any(BONUS_HEALING_TOKEN.search(text) for text in texts):
+        return []
+    return reader_healing_power_steps(class_file)
+
+
+def reference_bonus_healing_steps(class_file: dict, texts) -> list[dict]:
+    if bonus_healing_label(class_file) not in class_file.get('reference_stats', {}):
+        return []
+    return bonus_healing_steps(class_file, texts)

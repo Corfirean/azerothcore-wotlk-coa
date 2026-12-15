@@ -285,6 +285,9 @@ class npc_ascension_witch_doctor : public ScriptedAI
             me->SetOwnerGUID(_owner);
             me->SetCreatorGUID(_owner);
             me->SetFaction(player->GetFaction());
+            me->m_ControlledByPlayer = true;
+            me->SetUnitFlag(UNIT_FLAG_PLAYER_CONTROLLED);
+            me->SetByteValue(UNIT_FIELD_BYTES_2, 1, player->GetByteValue(UNIT_FIELD_BYTES_2, 1));
             me->SetLevel(player->GetLevel());
             me->SetMaxHealth(std::max(5u, uint32(player->GetLevel()) * 10));
             me->SetHealth(me->GetMaxHealth());
@@ -372,7 +375,10 @@ class npc_ascension_witch_doctor : public ScriptedAI
         if (me->GetEntry() == NpcFool)
             if (Unit* target = ObjectAccessor::GetUnit(*me, guid))
             {
-                me->SetDisplayId(target->GetDisplayId());
+                if (target->IsPlayer())
+                    target->AddAura(CloneMe, me);
+                else
+                    me->SetDisplayId(target->GetDisplayId());
                 me->SetReactState(REACT_AGGRESSIVE);
                 me->SetFloatValue(UNIT_FIELD_MINDAMAGE, target->GetFloatValue(UNIT_FIELD_MINDAMAGE));
                 me->SetFloatValue(UNIT_FIELD_MAXDAMAGE, target->GetFloatValue(UNIT_FIELD_MAXDAMAGE));
@@ -452,8 +458,8 @@ class npc_ascension_witch_doctor : public ScriptedAI
         if (!player->IsInCombat())
             return nullptr;
         Unit* target = player->GetSelectedUnit();
-        if (target && player->IsValidAttackTarget(target) && me->IsWithinDistInMap(target, 30.0f) &&
-            me->IsWithinLOSInMap(target))
+        if (target && player->IsValidAttackTarget(target) && player->IsInCombatWith(target) &&
+            me->IsWithinDistInMap(target, 30.0f) && me->IsWithinLOSInMap(target))
             return target;
         for (Unit* unit : Nearby(me, 30.0f))
             if (player->IsValidAttackTarget(unit) && player->IsInCombatWith(unit) && me->IsWithinLOSInMap(unit))
@@ -468,7 +474,7 @@ class npc_ascension_witch_doctor : public ScriptedAI
             me->DespawnOrUnsummon();
             return;
         }
-        if (UsesAscensionClassMechanics(player, CLASS_WITCH_DOCTOR))
+        if (UsesAscensionClassMechanics(player, CLASS_WITCH_DOCTOR) || me->GetEntry() == NpcHauntVisage)
             me->SetByteValue(UNIT_FIELD_BYTES_2, 1, player->GetByteValue(UNIT_FIELD_BYTES_2, 1));
         if (me->GetEntry() == NpcHauntVisage)
             return;
@@ -685,11 +691,16 @@ bool CanMirrorSpell(SpellInfo const* info)
     auto scripts = sObjectMgr->GetSpellScriptsBounds(info->Id);
     if (scripts.first != scripts.second)
         return false;
-    for (SpellEffectInfo const& effect : info->Effects)
-        if (effect.IsEffect() && effect.Effect != SPELL_EFFECT_SCHOOL_DAMAGE &&
-            effect.Effect != SPELL_EFFECT_WEAPON_PERCENT_DAMAGE && effect.Effect != SPELL_EFFECT_WEAPON_DAMAGE &&
-            effect.Effect != SPELL_EFFECT_NORMALIZED_WEAPON_DMG)
+    for (uint8 index = 0; index < MAX_SPELL_EFFECTS; ++index)
+    {
+        SpellEffectInfo const& effect = info->Effects[index];
+        if (!effect.IsEffect() || effect.Effect == SPELL_EFFECT_SCHOOL_DAMAGE ||
+            effect.Effect == SPELL_EFFECT_WEAPON_PERCENT_DAMAGE || effect.Effect == SPELL_EFFECT_WEAPON_DAMAGE ||
+            effect.Effect == SPELL_EFFECT_NORMALIZED_WEAPON_DMG)
+            continue;
+        if (effect.Effect != SPELL_EFFECT_APPLY_AURA || info->IsPositiveEffect(index))
             return false;
+    }
     return true;
 }
 

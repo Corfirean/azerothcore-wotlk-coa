@@ -687,8 +687,8 @@ void CharacterDatabaseConnection::DoPrepareStatements()
     PrepareStatement(CHAR_UPD_GLOBAL_INSTANCE_RESETTIME, "UPDATE instance_reset SET resettime = ? WHERE mapid = ? AND difficulty = ?", CONNECTION_ASYNC);
     PrepareStatement(CHAR_UPD_CHAR_ONLINE, "UPDATE characters SET online = 1 WHERE guid = ?", CONNECTION_ASYNC);
     PrepareStatement(CHAR_UPD_CHAR_NAME_AT_LOGIN, "UPDATE characters set name = ?, at_login = ? WHERE guid = ?", CONNECTION_ASYNC);
-    PrepareStatement(CHAR_UPD_WORLDSTATE, "UPDATE worldstates SET value = ? WHERE entry = ?", CONNECTION_ASYNC);
-    PrepareStatement(CHAR_INS_WORLDSTATE, "INSERT INTO worldstates (entry, value) VALUES (?, ?)", CONNECTION_ASYNC);
+    PrepareStatement(CHAR_UPSERT_WORLDSTATE, "INSERT INTO worldstates (entry, value) VALUES (?, ?) "
+        "ON DUPLICATE KEY UPDATE value = ?", CONNECTION_ASYNC);
     PrepareStatement(CHAR_DEL_CHAR_INSTANCE_BY_INSTANCE, "DELETE FROM character_instance WHERE instance = ?", CONNECTION_ASYNC);
     PrepareStatement(CHAR_DEL_CHAR_INSTANCE_BY_INSTANCE_NOT_EXTENDED, "DELETE FROM character_instance WHERE instance = ? AND extended = 0", CONNECTION_ASYNC);
     PrepareStatement(CHAR_UPD_CHAR_INSTANCE_SET_NOT_EXTENDED, "UPDATE character_instance SET extended = 0 WHERE instance = ?", CONNECTION_ASYNC);
@@ -1058,6 +1058,10 @@ void CharacterDatabaseConnection::DoPrepareStatements()
         CONNECTION_ASYNC);
     PrepareStatement(CHAR_SEL_ACCOUNT_VANITY_COLLECTION,
         "SELECT `item_id` FROM `account_vanity_collection` WHERE `account_id` = ?", CONNECTION_ASYNC);
+    PrepareStatement(CHAR_SEL_COA_GREENCH_GIFT, "SELECT `period` FROM `coa_greench_gift` WHERE `guid` = ?", CONNECTION_SYNCH);
+    PrepareStatement(CHAR_REP_COA_GREENCH_GIFT, "REPLACE INTO `coa_greench_gift` (`guid`, `period`) VALUES (?, ?)",
+        CONNECTION_ASYNC);
+    PrepareStatement(CHAR_DEL_COA_GREENCH_GIFT, "DELETE FROM `coa_greench_gift` WHERE `guid` = ?", CONNECTION_ASYNC);
 
     PrepareStatement(CHAR_SEL_ACCOUNT_FRIENDS,
         "SELECT friend_account, original_guid, original_name, note FROM account_friend WHERE account = ? "
@@ -1094,6 +1098,13 @@ void CharacterDatabaseConnection::DoPrepareStatements()
         "UNION ALL SELECT 0,0,'','',0,0 ORDER BY owner_guid,original_guid,flags", CONNECTION_SYNCH);
 
     PrepareStatement(CHAR_INS_PLAYER_ANTICHEAT_ALERT, "INSERT INTO player_anticheat_alert (account, guid, name, reason, details, size) VALUES (?, ?, ?, ?, ?, ?)", CONNECTION_ASYNC);
+    PrepareStatement(CHAR_SEL_CALLBOARD_PVP_VICTIMS,
+        "SELECT killer_guid, victim_key FROM character_callboard_pvp_victims WHERE reset_time = ?", CONNECTION_SYNCH);
+    PrepareStatement(CHAR_INS_CALLBOARD_PVP_VICTIM,
+        "INSERT INTO character_callboard_pvp_victims (reset_time, killer_guid, victim_key) VALUES (?, ?, ?)",
+        CONNECTION_SYNCH);
+    PrepareStatement(CHAR_DEL_CALLBOARD_PVP_VICTIMS,
+        "DELETE FROM character_callboard_pvp_victims WHERE reset_time < ?", CONNECTION_ASYNC);
     PrepareStatement(CHAR_INS_COA_CHAT_LOG, "INSERT INTO coa_chat_log (time, account, guid, name, type, lang, team, channel, target_guid, "
         "target_account, target_name, group_id, guild_id, map, zone, x, y, z, emote, mail_id, subject, message) "
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", CONNECTION_ASYNC);

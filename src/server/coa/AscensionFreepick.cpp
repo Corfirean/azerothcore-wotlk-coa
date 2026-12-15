@@ -120,7 +120,13 @@ void StoreActionBars(Player* player, std::uint32_t specialization)
     for (uint8 button = 0; button < MAX_ACTION_BUTTONS; ++button)
     {
         ActionButton const* action = player->GetActionButton(button);
-        player->UpdatePlayerSetting(setting, button, action ? action->packedData : 0);
+        uint32 packed = action ? action->packedData : 0;
+        if (action && action->GetType() == ACTION_BUTTON_SPELL)
+            packed = player->GetSavedActionButtonSpell(action->GetAction()) |
+                (uint32(ACTION_BUTTON_SPELL) << 24);
+        else if (!action && player->IsActionButtonFinalizationDeferred())
+            packed = player->GetDeferredActionButtonPacked(button);
+        player->UpdatePlayerSetting(setting, button, packed);
     }
 }
 
@@ -131,7 +137,16 @@ void RestoreActionBars(Player* player, std::uint32_t specialization)
     {
         uint32 const packed = stored && button < stored->size() ? (*stored)[button].value : 0;
         if (packed)
-            player->addActionButton(button, ACTION_BUTTON_ACTION(packed), uint8(ACTION_BUTTON_TYPE(packed)));
+        {
+            uint32 action = ACTION_BUTTON_ACTION(packed);
+            uint8 const type = uint8(ACTION_BUTTON_TYPE(packed));
+            if (type == ACTION_BUTTON_SPELL)
+            {
+                sScriptMgr->OnPlayerNormalizeActionButtonSpell(player, action, true);
+                action = player->ResolveActiveActionButtonSpell(action);
+            }
+            player->addActionButton(button, action, type);
+        }
     }
     player->SendActionButtons(1);
 }
@@ -225,6 +240,7 @@ void RemoveFromActionBars(Player* player, std::unordered_set<uint32> const& spel
 void ClearActionBars(Player* player)
 {
     player->SendActionButtons(2);
+    player->ClearDeferredActionButtons(true);
     for (uint8 button = 0; button < MAX_ACTION_BUTTONS; ++button)
         player->removeActionButton(button);
 }
@@ -432,12 +448,15 @@ bool SwitchSpecialization(Player* player, std::uint32_t index, std::string& erro
     player->ClearAllReactives();
     player->UnsummonAllTotems();
     player->RemoveAllControlled();
-    ClearActionBars(player);
-    Store(player, next.Entries());
-    player->UpdatePlayerSetting(ACTIVE_SPECIALIZATION_SETTING, 0, index);
-    SyncSpells(player, before, next.Entries(), false);
-    RestoreActionBars(player, index);
-    player->SaveToDB(false, false);
+    {
+        Player::ActionButtonsBatchScope actionBarBatch(player);
+        ClearActionBars(player);
+        Store(player, next.Entries());
+        player->UpdatePlayerSetting(ACTIVE_SPECIALIZATION_SETTING, 0, index);
+        SyncSpells(player, before, next.Entries(), false);
+        RestoreActionBars(player, index);
+        player->SaveToDB(false, false);
+    }
     SendSpecializationState(player);
     LOG_INFO("coa", "{} switched free-pick specialization {} -> {} ({} entries)", player->GetName(), previous + 1,
         index + 1, next.Entries().size());

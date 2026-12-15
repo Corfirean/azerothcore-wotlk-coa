@@ -419,6 +419,8 @@ void ApplyContracts(SpellInfo* info)
     }
     if (id == ThistleField)
         info->PreventionType = SPELL_PREVENTION_TYPE_NONE;
+    if (id == BonesField)
+        info->SpellFamilyFlags[2] |= 128;
     if (id == Crystal)
         dummy(EFFECT_0);
     if (id == Beast)
@@ -629,6 +631,12 @@ void ApplyContracts(SpellInfo* info)
         info->Effects[EFFECT_0].TargetA = SpellImplicitTargetInfo(TARGET_UNIT_TARGET_ALLY);
         info->Effects[EFFECT_0].TargetB = SpellImplicitTargetInfo();
         info->_InitializeExplicitTargetMask();
+    }
+    if (id == CrystalShield)
+    {
+        info->AscensionInheritsResolvedAmount = true;
+        info->AscensionInheritsPowerScaling = true;
+        info->Effects[EFFECT_0].BonusMultiplier = 0.0f;
     }
 }
 }

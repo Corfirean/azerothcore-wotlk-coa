@@ -111,6 +111,13 @@ namespace
 {
 using namespace AscensionWitchHunter;
 
+enum ShadowhoundOwnership : uint32
+{
+    NPC_SHADOWHOUND = 50124,
+    SPELL_HOUNDMASTERS_WHISTLE = 801343,
+    SPELL_HOUNDMASTER = 802233
+};
+
 class HoundActions
 {
   public:
@@ -143,7 +150,7 @@ class HoundActions
         _me->RemoveAurasDueToSpell(800528);
     }
 
-    void Update(uint32 diff)
+    bool Update(uint32 diff)
     {
         _events.Update(diff);
         while (uint32 event = _events.ExecuteEvent())
@@ -157,6 +164,12 @@ class HoundActions
             }
             if (event == EVENT_REFRESH_OWNER)
             {
+                if (Pet* hound = _me->ToPet(); hound && hound->GetEntry() == NPC_SHADOWHOUND &&
+                    !owner->HasSpell(SPELL_HOUNDMASTERS_WHISTLE) && !owner->HasSpell(SPELL_HOUNDMASTER))
+                {
+                    owner->RemovePet(hound, PET_SAVE_NOT_IN_SLOT);
+                    return false;
+                }
                 if (!_me->getTransForm())
                 {
                     uint32 display = GetShadowhoundDisplay(owner);
@@ -195,6 +208,8 @@ class HoundActions
                 if (_me->GetEntry() == 50224 && !_me->GetVictim())
                 {
                     Unit* target = owner->GetVictim();
+                    if (target && !owner->IsInCombatWith(target))
+                        target = nullptr;
                     if (!target && !owner->getAttackers().empty())
                         target = *owner->getAttackers().begin();
                     if (!target)
@@ -252,6 +267,7 @@ class HoundActions
                     _events.ScheduleEvent(EVENT_AUTO_LEAP, 1s);
             }
         }
+        return true;
     }
 
   private:
@@ -280,8 +296,8 @@ struct npc_ascension_witch_hunter_pet : PetAI
     bool CanAIAttack(Unit const* target) const override { return HoundMayHunt(me, target); }
     void UpdateAI(uint32 diff) override
     {
-        actions.Update(diff);
-        PetAI::UpdateAI(diff);
+        if (actions.Update(diff))
+            PetAI::UpdateAI(diff);
     }
 };
 
@@ -304,7 +320,7 @@ struct npc_ascension_witch_hunter_hound : ScriptedAI
         me->SetMaxHealth(std::max(1u, owner->CountPctFromMaxHealth(20)));
         me->SetFullHealth();
         me->GetMotionMaster()->MoveFollow(owner, 2.0f, PET_FOLLOW_ANGLE);
-        if (Unit* victim = owner->GetVictim())
+        if (Unit* victim = owner->GetVictim(); victim && owner->IsInCombatWith(victim))
             AttackStart(victim);
     }
     void SetGUID(ObjectGuid const& guid, int32 id) override

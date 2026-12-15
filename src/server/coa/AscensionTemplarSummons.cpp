@@ -9,6 +9,8 @@
 #include "SpellAuras.h"
 #include "TemporarySummon.h"
 #include <algorithm>
+#include <array>
+#include <utility>
 
 namespace
 {
@@ -18,6 +20,9 @@ constexpr uint32 SPELL_HOPE_MITIGATION = 704409;
 constexpr float HopeSpotRadius = 2.5f;
 constexpr float HopeSpotStagger = 1.0f;
 constexpr float HopeSpotAngle = 0.9f;
+constexpr std::array<std::pair<float, float>, 3> HopeSpots = {{{-HopeSpotAngle, HopeSpotRadius},
+                                                               {HopeSpotAngle, HopeSpotRadius + HopeSpotStagger},
+                                                               {0.0f, HopeSpotRadius + HopeSpotStagger}}};
 constexpr float HopeSpotTolerance = 1.0f;
 constexpr uint32 HopeRepositionInterval = 500;
 constexpr uint32 HopeSpotPoint = 1;
@@ -63,8 +68,9 @@ struct npc_ascension_templar_hope : public ScriptedAI
         for (ObjectGuid guid : State(player).copies)
             if (Creature* copy = ObjectAccessor::GetCreature(*player, guid); copy && copy->IsAlive())
                 ++living;
-        _angle = float(M_PI) + (living % 2 ? HopeSpotAngle : -HopeSpotAngle);
-        _radius = HopeSpotRadius + (living % 2 ? HopeSpotStagger : 0.0f);
+        auto const& [angle, radius] = HopeSpots[living % HopeSpots.size()];
+        _angle = float(M_PI) + angle;
+        _radius = radius;
         Position spot = HopeSpot(player, _angle, _radius);
         if (!player->IsWithinLOS(spot.GetPositionX(), spot.GetPositionY(), spot.GetPositionZ()))
             spot = player->GetPosition();
@@ -82,7 +88,7 @@ struct npc_ascension_templar_hope : public ScriptedAI
         if (!who || !player)
             return;
         Unit* aimed = who->GetVictim();
-        if (player->GetSelectedUnit() == who || player->GetVictim() == who || aimed == me || aimed == player)
+        if (player->IsInCombatWith(who) || aimed == me || aimed == player)
             ScriptedAI::AttackStart(who);
     }
     void UpdateAI(uint32 diff) override
@@ -97,9 +103,14 @@ struct npc_ascension_templar_hope : public ScriptedAI
         if (Unit* target = me->GetVictim(); target && !player->IsValidAttackTarget(target))
             me->AttackStop();
         Unit* target = player->GetSelectedUnit();
-        if (!target || !player->IsValidAttackTarget(target) || !player->IsHostileTo(target))
+        if (!target || !player->IsValidAttackTarget(target) || !player->IsHostileTo(target) ||
+            !player->IsInCombatWith(target))
+        {
             target = player->GetVictim();
-        if (target && player->IsValidAttackTarget(target))
+            if (!target || !player->IsValidAttackTarget(target) || !player->IsInCombatWith(target))
+                target = nullptr;
+        }
+        if (target)
         {
             if (target != me->GetVictim())
                 AttackStart(target);

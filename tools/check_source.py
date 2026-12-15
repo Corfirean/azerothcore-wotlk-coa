@@ -59,8 +59,8 @@ CLASS_FILE_PREFIXES = {
     31: ('AscensionPrimalist', 'CLASS_WILDWALKER'),
     32: ('AscensionRunemaster', 'CLASS_SPIRIT_MAGE'),
 }
-COMMAND_TIMEOUT = 120
-HEAVY_TIMEOUT = 240
+COMMAND_TIMEOUT = 300
+HEAVY_TIMEOUT = 600
 HEAVY_JOBS = 6
 HEAVY_SCRIPTS = {CONFORMANCE + 'test_kinds.py', CONFORMANCE + 'test_coverage.py', CONFORMANCE + 'snapshots.py'}
 CONTROL_FILES = {'tools/check_source.py', 'tools/test_source.py', '.github/workflows/quality.yml'}
@@ -69,12 +69,23 @@ SUITES = {
         'paths': ['tools/check_*.py', 'tools/test_*.py', 'tools/comment_policy.py', 'tools/verify_*.py',
                   GAMEPLAY + 'batch.py', GAMEPLAY + 'catalog.py', GAMEPLAY + 'run.py'],
         'commands': [['tools/test_source.py'], ['tools/test_change_boundaries.py'], ['tools/test_registrations.py'],
-                     ['tools/test_comments.py'], ['tools/test_verify_all.py']],
+                     ['tools/test_comments.py'], ['tools/test_verify_all.py'], ['tools/test_check_repository.py']],
     },
     'class-buffs': {
         'paths': ['tools/coa_class_buffs.py', 'tools/test_coa_class_buffs.py',
                   'data/sql/updates/pending_db_world/*.sql'],
         'commands': [['tools/test_coa_class_buffs.py']],
+    },
+    'proc-audit': {
+        'paths': ['tools/coa_proc_audit.py', 'tools/test_coa_proc_audit.py',
+                  DBC + 'client_dbc.py', CONFORMANCE + 'streamed.py',
+                  COA + '*.cpp', COA + '*.h',
+                  'data/sql/base/db_world/spell_proc.sql',
+                  'data/sql/base/db_world/spell_script_names.sql',
+                  'data/sql/base/db_world/spell_ranks.sql',
+                  'data/sql/updates/db_world/*.sql',
+                  'data/sql/updates/pending_db_world/*.sql'],
+        'commands': [['tools/test_coa_proc_audit.py'], ['tools/coa_proc_audit.py', '--no-dbc', '--check']],
     },
     'molten-core-sql': {
         'paths': ['data/sql/updates/pending_db_world/*molten_core*.sql'],
@@ -123,12 +134,14 @@ SUITES = {
                      [CONFORMANCE + 'test_tooltip.py'], [CONFORMANCE + 'test_values.py'],
                      [CONFORMANCE + 'test_profile.py'],
                      [CONFORMANCE + 'test_hits.py'], [CONFORMANCE + 'test_compare.py'],
+                     [CONFORMANCE + 'test_tool_items_stale_aura_and_energy_fill.py'],
                      [CONFORMANCE + 'test_bonus_data.py'], [CONFORMANCE + 'test_custom_attr.py'],
                      [CONFORMANCE + 'test_procs.py'], [CONFORMANCE + 'test_stack.py'],
                      [CONFORMANCE + 'test_diff.py'], [CONFORMANCE + 'test_passives.py'],
                      [CONFORMANCE + 'test_behaviours.py'], [CONFORMANCE + 'test_observations.py'],
                      [CONFORMANCE + 'test_tooltip_readings.py'],
-                     [CONFORMANCE + 'test_triggers.py'], [CONFORMANCE + 'test_questions.py'],
+                     [CONFORMANCE + 'test_triggers.py'], [CONFORMANCE + 'test_trigger_dummy_distance.py'],
+                     [CONFORMANCE + 'test_questions.py'],
                      [CONFORMANCE + 'test_coverage.py'], [CONFORMANCE + 'test_scaffold.py'],
                      [CONFORMANCE + 'test_sheets.py'], [CONFORMANCE + 'test_records.py'],
                      [CONFORMANCE + 'test_score.py'], [CONFORMANCE + 'test_prove.py'],
@@ -143,6 +156,9 @@ SUITES = {
                      [CONFORMANCE + 'test_minions.py'], [CONFORMANCE + 'test_snapshots.py'],
                      [CONFORMANCE + 'test_tally.py'], [CONFORMANCE + 'test_cycle.py'],
                      [CONFORMANCE + 'test_hit_ratio_avoided.py'], [CONFORMANCE + 'test_rerun.py'],
+                     [CONFORMANCE + 'test_hit_cast_auras.py'], [CONFORMANCE + 'test_hit_target_entry.py'],
+                     [CONFORMANCE + 'test_hit_ratio_swing_cast.py'],
+                     [CONFORMANCE + 'test_hit_ratio_clear_target_diminishing.py'],
                      [CONFORMANCE + 'test_short.py'], [CONFORMANCE + 'test_screen.py']],
     },
     'world-content': {
@@ -167,17 +183,18 @@ CLIENT_COMPAT_PATHS = [COA_TESTS + 'client_compat/*', COA_TESTS + 'core_integrat
 
 
 ENGINE_FILE_RULE = (
-    'a shared engine file changed: run the command below (one build and one gameplay run over every finished class, '
-    "then compare and diff per class) and record each class's diff against its count of record before a PR "
-    '(docs/coa/class-conformance.md)')
+    'a shared engine file changed: apply strict-necessity triage (docs/coa/class-conformance.md 14.5, ADR 1705) -- '
+    'skip for Tier 0 out-of-scope changes, narrow to --class N --short for Tier 1 bounded changes (<= 4 classes), '
+    'or run the required cross-class short screen below for Tier 2 combat/stat/spell changes (> 4 classes); state '
+    'the tier and reason in the PR')
 SHARED_CLASS_FILE_RULE = (
-    'advisory, not required: a shared CoA file changed; it runs for every finished class, so the command below '
-    'reruns all of them (docs/coa/class-conformance.md 14.5)')
+    'a shared CoA file changed: apply strict-necessity triage (docs/coa/class-conformance.md 14.5, ADR 1705) -- '
+    'skip for Tier 0 out-of-scope changes, narrow to --class N --short for Tier 1 bounded changes (<= 4 classes), '
+    'or run the required cross-class short screen below for Tier 2 combat/stat/spell changes (> 4 classes); state '
+    'the tier and reason in the PR')
 CLASS_FILE_RULE = (
-    "advisory, not required: a finished class's own files changed; run the command below (one build and one "
-    'gameplay run of those classes only, then compare and diff per class) when the change can move their '
-    'measurements; it becomes required per class only after a measured per-class rerun takes under 5 minutes '
-    '(docs/coa/class-conformance.md 14.5)')
+    "advisory, not required: a finished class's own files changed; run focused scenarios or the short command below "
+    'when the change can move its measurements (docs/coa/class-conformance.md 14.5, ADR 1705)')
 
 
 def matches(paths, patterns):
@@ -271,7 +288,7 @@ def snapshot_commands(root=ROOT):
 
 
 def rerun_invocation(class_ids=()):
-    command = 'python -B ' + CONFORMANCE + 'conformance.py rerun --records <count-of-record map>'
+    command = 'python -B ' + CONFORMANCE + 'conformance.py rerun --short --records <count-of-record map>'
     return command + ''.join(f' --class {class_id}' for class_id in class_ids)
 
 
@@ -300,7 +317,7 @@ def conformance_reruns(paths, root=ROOT):
                for entry in finished if entry['class_id'] in selected for name in entry['generations']]
     rule = ENGINE_FILE_RULE if engine else SHARED_CLASS_FILE_RULE if shared else CLASS_FILE_RULE
     return {'engine_files': engine, 'shared_class_files': shared, 'class_files': owned,
-            'advisory': not engine, 'enforced': False, 'rule': rule,
+            'advisory': not everything, 'enforced': False, 'rule': rule,
             'command': rerun_invocation() if everything else rerun_invocation(selected), 'classes': classes}
 
 

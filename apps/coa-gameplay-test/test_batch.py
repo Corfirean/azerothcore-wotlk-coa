@@ -370,17 +370,54 @@ POLICY = {'schema': 1, 'exclusive': {'alpha': 'The fake worldserver treats alpha
 DEFAULT_DATABASES = {'LoginDatabase.WorkerThreads': '1', 'CharacterDatabase.WorkerThreads': '1',
                      'LoginDatabase.TransactionIsolation': '', 'CharacterDatabase.TransactionIsolation': '',
                      'WorldDatabase.TransactionIsolation': ''}
-SHIPPED_EXCLUSIVE = {'bloodforged-high-risk-drop', 'coa-prestige-chromie-spawns', 'who-custom-classes',
-                     'who-hides-bots', 'who-lists-bots', 'wildcard-season-event',
+SHIPPED_EXCLUSIVE = {'personal-bank-gold-refund-mail', 'personal-bank-gold-refund-trial-account',
+                     'bloodforged-high-risk-drop', 'mythic-plus-release-stage-0-and-caps',
+                     'greench-scaling', 'greench-phase1', 'greench-phase2', 'greench-phase3',
+                     'greench-phase2-wipe', 'greench-rewards', 'greench-schedule', 'greench-pet-mount',
+                     'greench-heart-shrink', 'greench-spawn', 'greench-ground-wipe', 'greench-wave-melee', 'greench-wave-melee-damage-taken',
+                     'greench-blizzard-damage', 'greench-arena-size', 'greench-surrender-command',
+                     'mythic-plus-release-stage-keystone-stays-at-cap',
+                     'mythic-plus-pack-tactics-ends-with-run',
+                     'deadmines-sneed-gives-the-credit-12662',
+                     'mythic-dungeon-loot-and-edrim-fixes',
+                     'mythic-plus-boon-click-from-afar',
+                     'mythic-plus-boon-never-by-mail',
+                     'mythic-plus-boon-pickup-gives-items-11381',
+                     'mythic-plus-chests-give-no-loot-11757',
+                     'mythic-plus-death-costs-five-seconds',
+                     'mythic-plus-edrim-mass-recycle-window-6547',
+                     'mythic-plus-edrim-sells-brc-items-8177',
+                     'mythic-plus-edrim-sells-normal-items-8313',
+                     'mythic-plus-edrim',
+                     'mythic-plus-upgrade-keeps-enchant-12657',
+                     'mythic-plus-member-leaves-group-bricks',
+                     'mythic-plus-owner-leaves-group-bricks-7354',
+                     'mythic-plus-owner-leaves-instance-bricks-7354',
+                     'mythic-plus-progress-probe',
+                     'mythic-plus-recycle-menu-cap-6523',
+                     'mythic-plus-ring-of-law',
+                     'mythic-plus-start-window-and-preparation',
+                     'mythic-plus-wing-rewards',
+                     'coa-prestige-chromie-spawns', 'who-custom-classes',
+                     'ctf-akhen-city-ruins-flag-capture', 'ctf-akhen-city-ruins-collision-walls',
+                     'warsong-gulch-flag-capture-unchanged',
+                     'random-battleground-still-starts', 'winter-warsong-gulch-season',
+                     'winter-arathi-basin-season', 'winter-season-off-uses-normal-maps',
+                     'random-battleground-winter-season', 'winter-season-gm-fallback',
+                     'winter-season-switch-command', 'random-battleground-winter-all-year',
+                     'winter-warsong-gulch-season-groups',
+                     'who-hides-bots', 'who-hides-high-risk-and-mercenary', 'who-lists-bots',
+                     'wildcard-season-event',
                      'native-fixture-descendant-cleanup-producer', 'native-fixture-descendant-cleanup-consumer',
                      'lane-leftover-summon-cleanup-producer', 'lane-leftover-summon-cleanup-consumer',
+                     'lane-leftover-dead-actor-corpse-producer', 'lane-leftover-dead-actor-corpse-consumer',
                      'vanilla-dungeons-normal', 'vanilla-dungeons-heroic', 'vanilla-dungeons-mythic',
                      'vanilla-dungeons-health', 'mythic-plus-keystone-run', 'mythic-plus-client-data-at-login',
                      'test-zone-bonus-command', 'test-zone-bonus-westfall', 'void-portal-capture',
                      'path-to-ascension-arena-solo-queue-tutorial', 'pvp-armor-arena-10463',
                      'molten-core-lucifron-encounter', 'setis-world-boss-altar-loot',
                      'snowgrave-world-boss-instance', 'lfg-mythic-dungeons-follow-release-stage',
-                     'kazzak-throne-follows-release-stage',
+                     'kazzak-throne-follows-release-stage', 'ascension-reward-items',
                      'battleground-spirit-guide-queue-follows-range',
                      'battleground-spirit-guide-client-queue-request-10146',
                      'mercenary-battleground-team-faction', 'mercenary-war-mode-battleground',
@@ -411,6 +448,7 @@ SHIPPED_EXCLUSIVE = {'bloodforged-high-risk-drop', 'coa-prestige-chromie-spawns'
                      'battleground-class-tuning-lift-damage-on',
                      'battleground-class-tuning-lift-healing-off',
                      'battleground-class-tuning-lift-healing-on',
+                     'class-tuning-config-bg-lift',
                      'battleground-stat-term-parity-spell-power-off',
                      'battleground-stat-term-parity-spell-power-on',
                      'battleground-stat-term-parity-attack-power-off',
@@ -444,7 +482,8 @@ SHIPPED_EXCLUSIVE = {'bloodforged-high-risk-drop', 'coa-prestige-chromie-spawns'
                      'battleground-stat-term-parity-unfinished-classes-b-off',
                      'battleground-stat-term-parity-unfinished-classes-b-on',
                      'crows-cache-mercenary-wall-12720', 'crows-cache-carrier-cannot-hide-12720',
-                     'crows-cache-carrier-drops-12720', 'challenges-cache-toctou'}
+                     'crows-cache-carrier-drops-12720', 'challenges-cache-toctou',
+                     'pvp-callboard-arena-participation', 'pvp-callboard-rated-offer-gate'}
 UTC_EVENING = datetime(2026, 9, 24, 22, 40, tzinfo=timezone.utc)
 HYPER_THREAD_GROUPS = ('0-7,16-23', '8-15,24-31')
 FIRST_CCD = [*range(0, 8), *range(16, 24)]
@@ -1297,6 +1336,18 @@ class BatchTests(unittest.TestCase):
                 self.assertEqual([event['exclusive'] for event in admissions[1:]], [False] * 3)
                 self.assertEqual(result['simulation']['exclusive'], ['beta'])
 
+    def test_class_tuning_overrides_cases_run_exclusively_without_a_policy_entry(self):
+        self.write(self.definitions / 'scenarios' / 'beta.json',
+                   {**SCENARIOS['beta'],
+                    'class_tuning_overrides': {'ClassTuning.Tinker.Class.PvEDamage': '10'}})
+        code, result = self.simulated('--lanes', '3', '--scenario', 'beta', *SLOW[:3])
+        self.assertEqual(code, 0, self.stderr.getvalue())
+        admissions = self.events('lanes.log')
+        self.assertEqual((admissions[0]['name'], admissions[0]['exclusive'], admissions[0]['running']),
+                         ('Beta', True, []))
+        self.assertEqual([event['exclusive'] for event in admissions[1:]], [False] * 3)
+        self.assertEqual(result['simulation']['exclusive'], ['beta'])
+
     def test_battleground_stat_term_parity_cases_run_exclusively_without_a_policy_entry(self):
         for value in (True, False):
             with self.subTest(value=value):
@@ -1323,6 +1374,16 @@ class BatchTests(unittest.TestCase):
 
     def test_max_player_level_cases_run_exclusively_without_a_policy_entry(self):
         self.write(self.definitions / 'scenarios' / 'beta.json', {**SCENARIOS['beta'], 'max_player_level': 60})
+        code, result = self.simulated('--lanes', '3', '--scenario', 'beta', *SLOW[:3])
+        self.assertEqual(code, 0, self.stderr.getvalue())
+        admissions = self.events('lanes.log')
+        self.assertEqual((admissions[0]['name'], admissions[0]['exclusive'], admissions[0]['running']),
+                         ('Beta', True, []))
+        self.assertEqual(result['simulation']['exclusive'], ['beta'])
+
+    def test_lfg_mail_item_on_full_inventory_cases_run_exclusively_without_a_policy_entry(self):
+        self.write(self.definitions / 'scenarios' / 'beta.json',
+                   {**SCENARIOS['beta'], 'lfg_mail_item_on_full_inventory': 2})
         code, result = self.simulated('--lanes', '3', '--scenario', 'beta', *SLOW[:3])
         self.assertEqual(code, 0, self.stderr.getvalue())
         admissions = self.events('lanes.log')

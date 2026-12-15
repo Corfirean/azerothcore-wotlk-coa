@@ -3,9 +3,11 @@
 #include "AscensionNecromancer.h"
 #include "AscensionNecromancerData.h"
 #include "AscensionSpecialization.h"
+#include "CombatManager.h"
 #include "Creature.h"
 #include "DBCStores.h"
 #include "MotionMaster.h"
+#include "MoveSpline.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
 #include "Opcodes.h"
@@ -41,6 +43,10 @@ bool InReach(Creature const* minion, Unit const* target)
 {
     return !Ranged(minion->GetEntry()) ||
            (minion->IsWithinDistInMap(target, 40.0f) && minion->IsWithinLOSInMap(target));
+}
+bool WithinOwnerLeash(Player const* player, Unit const* target)
+{
+    return target->IsInMap(player) && target->IsWithinDist(player, DEFAULT_VISIBILITY_DISTANCE);
 }
 bool AggressiveTarget(Player const* player, Creature const* minion, Unit const* unit)
 {
@@ -181,7 +187,7 @@ bool Responds(uint32 entry, uint32 command)
     case 504907:
     case 504908:
     case 805871:
-        return !Stationary(entry);
+        return !Stationary(entry) && entry != 523032;
     default:
         return false;
     }
@@ -433,6 +439,10 @@ bool Summon(Player* player, uint32 spell, Unit* target, Position const& position
                 }
                 unit->SetTempSummonType(lifetime > 0 ? TEMPSUMMON_TIMED_DESPAWN : TEMPSUMMON_DEAD_DESPAWN);
                 created = true;
+                WorldPacket log(SMSG_SPELLLOGEXECUTE, 8 + 4 + 4 + 4 + 4 + 8);
+                log << player->GetPackGUID() << uint32(spell) << uint32(1) << uint32(SPELL_EFFECT_SUMMON) << uint32(1)
+                    << unit->GetPackGUID();
+                player->SendMessageToSet(&log, true);
                 if (Follows(row.creature) && unit->IsGuardian())
                     static_cast<Minion*>(unit)->SetFollowAngle(angle);
                 unit->GetMotionMaster()->Clear();
@@ -466,8 +476,7 @@ void Order(Player* player, Unit* target, uint32 spell)
     State(player).focus = target->GetGUID();
     for (Creature* minion : Minions(player))
     {
-        if (!Responds(minion->GetEntry(), spell) || !minion->IsWithinDistInMap(target, 60.0f) ||
-            !minion->IsWithinLOSInMap(target, VMAP::ModelIgnoreFlags::M2))
+        if (!Responds(minion->GetEntry(), spell) || !WithinOwnerLeash(player, target))
             continue;
         minion->AI()->SetGUID(target->GetGUID(), 1);
         minion->AI()->SetData(1, spell);
@@ -491,6 +500,7 @@ class npc_ascension_necromancer : public ScriptedAI
     uint32 _spell = 0;
     uint8 _cost = 0;
     bool _exploded = false;
+    bool _expelling = false;
     float _inheritedSpeed = 1.0f;
     float _followRange = 0.0f;
     bool _travelling = false;
@@ -612,6 +622,10 @@ class npc_ascension_necromancer : public ScriptedAI
         if (key == 1)
             _command = value;
     }
+    uint32 GetData(uint32 key) const override
+    {
+        return key == DataExpellingPlague && _expelling;
+    }
     void MoveInLineOfSight(Unit* who) override
     {
         Player* player = Owner(me);
@@ -626,7 +640,14 @@ class npc_ascension_necromancer : public ScriptedAI
         Player* player = Owner(me);
         if (player && !Stationary(me->GetEntry()) && me->GetEntry() != 523032 && !Pacified(player) && target &&
             player->IsValidAttackTarget(target) && InReach(me, target))
+        {
+            if (!me->IsCombatMovementAllowed() && me->GetVictim() != target)
+            {
+                me->GetMotionMaster()->Clear(false);
+                me->StopMoving();
+            }
             ScriptedAI::AttackStart(target);
+        }
     }
     void Regroup(Player* player)
     {
@@ -712,14 +733,17 @@ class npc_ascension_necromancer : public ScriptedAI
             Cast(me, target, 801513);
             break;
         case 50068:
-            Copy(me, me, 504022, std::max(1, Amount(504022, 0, player) + Amount(505223, 1, player)));
+            _expelling = true;
+            Cast(me, me, 504022);
+            _expelling = false;
             break;
         case 50115:
-            _events.RescheduleEvent(5, 3s);
+            me->SetInFront(target);
+            Cast(me, target, 505229);
             break;
         case 50078:
             me->GetMotionMaster()->MoveJump(target->GetPosition(), 24.0f, 8.0f);
-            _events.RescheduleEvent(6, 500ms);
+            _events.RescheduleEvent(6, std::max(500ms, Milliseconds(me->movespline->Duration())));
             break;
         case 500650:
         {
@@ -736,7 +760,6 @@ class npc_ascension_necromancer : public ScriptedAI
         case 503030:
         case 503031:
         case 503032:
-        case 523032:
             me->GetMotionMaster()->MoveCharge(target->GetPositionX(), target->GetPositionY(), target->GetPositionZ());
             Cast(me, me, 504022);
             break;
@@ -795,8 +818,12 @@ class npc_ascension_necromancer : public ScriptedAI
                 {
                     me->SetReactState(REACT_PASSIVE);
                 }
-                if (Unit* victim = me->GetVictim(); victim && !InReach(me, victim))
+                if (Unit* victim = me->GetVictim();
+                    victim && (!InReach(me, victim) || !WithinOwnerLeash(player, victim)))
                     me->AttackStop();
+                if (Unit* focus = ObjectAccessor::GetUnit(*me, State(player).focus);
+                    !focus || !player->IsValidAttackTarget(focus))
+                    State(player).focus.Clear();
                 if (passive)
                 {
                     me->AttackStop();
@@ -809,10 +836,40 @@ class npc_ascension_necromancer : public ScriptedAI
                 else if (!me->GetVictim() && me->GetEntry() != 523032)
                 {
                     Unit* target = ObjectAccessor::GetUnit(*me, State(player).focus);
-                    if (!target || !player->IsValidAttackTarget(target) || !InReach(me, target))
-                        target = player->GetVictim();
-                    if (!target && !player->getAttackers().empty())
-                        target = *player->getAttackers().begin();
+                    if (target && (!InReach(me, target) || !WithinOwnerLeash(player, target)))
+                        target = nullptr;
+                    if (!target)
+                        if (Unit* victim = player->GetVictim(); victim && victim->IsAlive() &&
+                            player->IsValidAttackTarget(victim) && player->IsInCombatWith(victim) &&
+                            InReach(me, victim) && WithinOwnerLeash(player, victim))
+                            target = victim;
+                    if (!target)
+                        for (Unit* attacker : player->getAttackers())
+                            if (attacker && attacker->IsAlive() && player->IsValidAttackTarget(attacker) &&
+                                !attacker->HasBreakableByDamageCrowdControlAura() &&
+                                InReach(me, attacker) && WithinOwnerLeash(player, attacker))
+                            {
+                                target = attacker;
+                                break;
+                            }
+                    if (!target)
+                    {
+                        auto consider = [&](Unit* candidate)
+                        {
+                            if (!candidate || !candidate->IsAlive() || !player->IsValidAttackTarget(candidate) ||
+                                candidate->HasBreakableByDamageCrowdControlAura() ||
+                                !InReach(me, candidate) || !WithinOwnerLeash(player, candidate))
+                                return;
+                            if (!target || me->GetDistance(candidate) < me->GetDistance(target))
+                                target = candidate;
+                        };
+                        for (auto const& [guid, reference] : player->GetCombatManager().GetPvECombatRefs())
+                            if (!reference->IsSuppressedFor(player))
+                                consider(reference->GetOther(player));
+                        for (auto const& [guid, reference] : player->GetCombatManager().GetPvPCombatRefs())
+                            if (!reference->IsSuppressedFor(player))
+                                consider(reference->GetOther(player));
+                    }
                     if (!target && player->HasAura(500982))
                         for (Unit* unit : Nearby(me, 20.0f))
                             if (AggressiveTarget(player, me, unit))
@@ -820,7 +877,7 @@ class npc_ascension_necromancer : public ScriptedAI
                                 target = unit;
                                 break;
                             }
-                    if (target)
+                    if (target && WithinOwnerLeash(player, target))
                         AttackStart(target);
                     if (!me->GetVictim() && Follows(me->GetEntry()))
                         Regroup(player);
@@ -866,9 +923,6 @@ class npc_ascension_necromancer : public ScriptedAI
                 player->CastSpell(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ(), 500365, true);
                 _events.ScheduleEvent(4, 3s);
             }
-            if (event == 5 && !Pacified(player) && !me->HasUnitState(UNIT_STATE_CONTROLLED))
-                if (Unit* victim = ObjectAccessor::GetUnit(*me, _target))
-                    Cast(me, victim, 505229);
             if (event == 6 && !Pacified(player) && !me->HasUnitState(UNIT_STATE_CONTROLLED))
                 if (Unit* victim = ObjectAccessor::GetUnit(*me, _target))
                     if (me->IsWithinMeleeRange(victim))

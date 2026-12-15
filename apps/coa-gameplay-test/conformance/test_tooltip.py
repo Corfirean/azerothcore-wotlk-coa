@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+from tooltip import KNOWN_AURA_FACTORS
 from tooltip import (MAX_EXPANSION_DEPTH, PER_LEVEL_MAX_LEVEL, PER_TICK, TOKEN_READS, CasterStats, DataSet, Displayed, ForcedPoints,
                      Readout, Records, Tooltip, Unreadable, client_spell_level, period_reading, read_tooltip,
                      weapon_skill_spells)
@@ -39,6 +40,9 @@ OUTMANEUVER_STACK_AMOUNT = 20
 OUTMANEUVER_BASE_POINTS_3 = 29
 DECOY_STRIKE_BASE_POINTS = 850
 VEILED_IN_DARKNESS = 524854
+ECHO_OF_NOZDORMU_TALENT = 520937
+ECHO_OF_NOZDORMU_RANK_1 = 802174
+ECHO_OF_NOZDORMU_RANK_10 = 567590
 WARBRINGER_TALENT = 570727
 WARBRINGER_RANK_1 = 802581
 WARBRINGER_RANK_6 = 802586
@@ -97,6 +101,11 @@ ARMOR_OF_FAITH = 804930
 ARMOR_OF_FAITH_FORMULA = 801546
 ARMOR_OF_FAITH_BASE_POINTS, ARMOR_OF_FAITH_PER_LEVEL, ARMOR_OF_FAITH_BASE_LEVEL = 165, 1.4, 31
 SERPENTS_FANG = 552783
+EPOCH, CHRONOMANCER_CLASS_AURA = 504575, 887010
+EPOCH_HEAL_TEXT = '${($m1+0+$SP*0.5)*((100+$887010ppl3)/100)}'
+HUMAN, CHRONOMANCER, EPOCH_SKILL_LINE, REFERENCE_SKILL = 1, 22, 81, 300.0
+LEVEL_60_CHRONOMANCER = replace(LEVEL_60_TEMPLAR, race=HUMAN, class_id=CHRONOMANCER,
+                                skills={EPOCH_SKILL_LINE: REFERENCE_SKILL})
 SERPENTS_FANG_HEAL_TEXT = '${$560202m1+$560202ppl1}'
 SERPENTS_FANG_HEAL_BASE_POINTS, SERPENTS_FANG_HEAL_PER_LEVEL = 44, 1.89
 SERPENTS_FANG_HEAL_BASE_LEVEL, SERPENTS_FANG_HEAL_MAX_LEVEL = 4, 10
@@ -263,6 +272,13 @@ class ClientDbcTooltipTest(unittest.TestCase):
                          + DIVINE_FORCE_PER_LEVEL_3 * (LEVEL_60_SKILL // 5 - DIVINE_FORCE_BASE_LEVEL) + 0.55 * 313)
         self.assertEqual((value.effect_index, value.spell_id), (2, DIVINE_FORCE))
 
+    def test_a_listed_spell_reads_its_own_points_at_the_character_level(self):
+        listed = replace(SKILLED_TEMPLAR, weapon_subclass=STAFF_SUBCLASS,
+                         character_level_points=frozenset({RECKONING}))
+        self.assertEqual(displayed(self.read(RECKONING, listed), '${$m1+0+$AP*0.175+$STA*0.5}').value,
+                         RECKONING_BASE_POINTS + 1 + RECKONING_PER_LEVEL * (60 - RECKONING_BASE_LEVEL)
+                         + 0.175 * 313 + 0.5 * SKILLED_TEMPLAR.stats[2])
+
     def test_unmeasured_skill_keeps_the_token_unreadable(self):
         readout = self.read(DIVINE_FORCE, replace(SKILLED_TEMPLAR, skills={}))
         self.assertEqual(readout.unreadable, ['${$m3+0+$SP*1+$AP*.55} [EffectRealPointsPerLevel[2] of spell 807805: '
@@ -364,6 +380,25 @@ class ClientDbcTooltipTest(unittest.TestCase):
         expected = (SERPENTS_FANG_HEAL_BASE_POINTS + 1
                     + SERPENTS_FANG_HEAL_PER_LEVEL * (8 - SERPENTS_FANG_HEAL_BASE_LEVEL))
         self.assertAlmostEqual(reading.values[0].value, expected, places=3)
+
+    def epoch_heal(self, caster):
+        return displayed(self.read(EPOCH, caster), EPOCH_HEAL_TEXT).value
+
+    def test_known_aura_factor_reads_one_with_the_class_switch(self):
+        known = replace(LEVEL_60_CHRONOMANCER, token_reads=frozenset({KNOWN_AURA_FACTORS}),
+                        known_auras=frozenset({CHRONOMANCER_CLASS_AURA}))
+        per_level = Tooltip(Records(self.dbc), EPOCH, LEVEL_60_CHRONOMANCER).per_level_points(
+            CHRONOMANCER_CLASS_AURA, 2)
+        self.assertLess(per_level, 0)
+        self.assertAlmostEqual(self.epoch_heal(LEVEL_60_CHRONOMANCER),
+                               self.epoch_heal(known) * (100 + per_level) / 100, places=3)
+
+    def test_known_aura_factor_needs_both_the_switch_and_the_known_aura(self):
+        plain = self.epoch_heal(LEVEL_60_CHRONOMANCER)
+        switch_only = replace(LEVEL_60_CHRONOMANCER, token_reads=frozenset({KNOWN_AURA_FACTORS}))
+        aura_only = replace(LEVEL_60_CHRONOMANCER, known_auras=frozenset({CHRONOMANCER_CLASS_AURA}))
+        self.assertEqual(self.epoch_heal(switch_only), plain)
+        self.assertEqual(self.epoch_heal(aura_only), plain)
 
     def test_amplitude_tokens(self):
         tempest = self.read(RIGHTEOUS_TEMPEST, SKILLED_TEMPLAR)
@@ -983,6 +1018,16 @@ class WitchHunterExtraTooltipTest(unittest.TestCase):
         self.assertEqual(readout.unreadable, [])
         self.assertEqual(readout.values, [Displayed('$d', -1.0, None, 'duration_ms')])
 
+    def test_lower_case_spirit_reads_the_effective_spirit_like_upper_case(self):
+        with tempfile.TemporaryDirectory() as directory:
+            write_fixture(Path(directory), {
+                10: {'Description[enUS]': 'Deals ${$m1+0+$spi*0.1} and ${$m1+0+$SPI*0.1}.', 'EffectBasePoints[0]': 9,
+                     'EffectDieSides[0]': 1},
+            }, {})
+            readout = read_tooltip(DataSet(Path(directory)), 10, FIXTURE_CASTER)
+            self.assertEqual(readout.unreadable, [])
+            self.assertEqual([value.value for value in readout.values], [10 + 40 * 0.1, 10 + 40 * 0.1])
+
     def test_zero_duration_token_stays_unreadable(self):
         with tempfile.TemporaryDirectory() as directory:
             write_fixture(Path(directory), {
@@ -1009,6 +1054,16 @@ class ReplacementRankTooltipTest(unittest.TestCase):
                          [('$s2', 65.0, WARBRINGER_RANK_6), ('${$m1+0}', 83.0, WARBRINGER_RANK_6)])
         self.assertEqual(self.read(SHIELDGORE_TALENT, ((SHIELDGORE_RANK_1, SHIELDGORE_RANK_7),)),
                          [('${$m2+0+$AP*.35}', 171.0, SHIELDGORE_RANK_7)])
+
+    def test_an_embedded_code_chained_rank_reads_the_rank_reached_at_the_caster_level(self):
+        def damage_source(replacement_ranks):
+            caster = replace(LEVEL_60_TEMPLAR, ap=0.0, replacement_ranks=replacement_ranks)
+            return [entry for entry in read_tooltip(self.dbc, ECHO_OF_NOZDORMU_TALENT, caster).unreadable
+                    if entry.startswith('${$m1+0+$SP*1.05}')]
+
+        self.assertIn(f'of spell {ECHO_OF_NOZDORMU_RANK_1}:', damage_source(())[0])
+        self.assertIn(f'of spell {ECHO_OF_NOZDORMU_RANK_10}:',
+                      damage_source(((ECHO_OF_NOZDORMU_RANK_1, ECHO_OF_NOZDORMU_RANK_10),))[0])
 
     def test_without_a_replacement_chain_the_embedded_rank_one_is_read(self):
         self.assertEqual(self.read(WARBRINGER_TALENT)[:2],

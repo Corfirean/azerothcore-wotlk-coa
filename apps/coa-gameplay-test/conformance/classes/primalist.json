@@ -100,7 +100,7 @@
       "citation": "2026-08-30 20:32:28.788, spell 520841 Soothing Touch, Ascension combat log, private archive"
     },
     {
-      "spell": 552011,
+      "spell": 560034,
       "name": "Resilient Constitution",
       "citation": "owner ruling Q-n1, 2026-11-13"
     },
@@ -12266,7 +12266,7 @@
         "increments": true
       },
       "before_expected": 0,
-      "expected": 0.4,
+      "expected": 0.375,
       "tolerance": 0.005,
       "wait_ms": 500,
       "expire_ms": 500,
@@ -13131,7 +13131,7 @@
     },
     {
       "spell": 92149,
-      "name": "Earthshaping (casting Geode Barrage generates 1 Earthshaping stack)",
+      "name": "Earthshaping (each landed Geode Barrage stone generates 1 Earthshaping stack, 3 per cast)",
       "kind": "metric_delta",
       "variant": "gen_geode_barrage",
       "label_suffix": "gen_geode_barrage",
@@ -13145,12 +13145,12 @@
         "spell": 680441
       },
       "before_expected": 0,
-      "expected": 1,
+      "expected": 3,
       "tolerance": 0,
       "wait_ms": 2800,
       "expire_ms": 500,
       "void_on_cast_failure": true,
-      "observe_source": "AscensionCustomResourceData.h:429-430 grants 1 stack of Earthshaping 680441 on Cast of Geode Barrage 502776 when passive 92149 is known. Before learning 92149: 0 stacks; after: 1 stack. Reference search 2026-11-27: coa-history (186 indexed logs) has 0 events for Geomancy spells (92149/680441, 574162/681119/573070, 680439, 680444/680445, 680452/578255, 706159/807048/681251, 706160/560142/561198, 805335/801615, 805336) and 3 Stoneshard events (681536: 1 cast start; 681112: 1 cast start, 1 hit 193); positive Primalist log controls: 503264 (415 casts), 803138 (16671 hits), 680421 (444 applies). Ascension snapshots (mind_of_ascension_talent.csv, class_spell.csv, advancement.tsv, sidekick/data.js 2026-09-18) confirm all 10 spells; installed server Spell.dbc governs."
+      "observe_source": "AscensionPrimalistTalents.cpp primalist_talent_casts grants 1 stack of Earthshaping 680441 for each landed Geode Barrage stone 803138 (three per cast of 502776) when passive 92149 is known; one stack per stone is the PR author's ruling for #15088 (review on 2026-12-07 of original Ascension footage). Before learning 92149: 0 stacks; after: 3 stacks. Reference search 2026-11-27: coa-history (186 indexed logs) has 0 events for Geomancy spells (92149/680441, 574162/681119/573070, 680439, 680444/680445, 680452/578255, 706159/807048/681251, 706160/560142/561198, 805335/801615, 805336) and 3 Stoneshard events (681536: 1 cast start; 681112: 1 cast start, 1 hit 193); positive Primalist log controls: 503264 (415 casts), 803138 (16671 hits), 680421 (444 applies). Ascension snapshots (mind_of_ascension_talent.csv, class_spell.csv, advancement.tsv, sidekick/data.js 2026-09-18) confirm all 10 spells; installed server Spell.dbc governs."
     },
     {
       "spell": 92149,
@@ -14875,13 +14875,13 @@
         "school_mask": 1
       },
       "before_expected": 0,
-      "expected": 837,
-      "after_at_least": 828,
-      "after_at_most": 846,
+      "expected": 854,
+      "after_at_least": 845,
+      "after_at_most": 863,
       "wait_ms": 800,
       "expire_ms": 500,
       "void_on_cast_failure": true,
-      "observe_source": "Spell.dbc 681251 BaseLevel 20, MaxLevel 0, Effect[0] BasePoints 262, DieSides 17, EffectRealPointsPerLevel 20.2 -> at L60 (lvlDiff 40): ppl bonus 808 -> raw [1071, 1087] (mean 1079). spell_bonus_data 681251 (rev_1789922390770829400.sql) direct 1.8 Nature SP. At SP 0: [1071, 1087] x 0.775547445 = [830.6, 843.0] -> window [828, 846], centre 837 (crit suppressed via 16255). Primalist active class tuning aura 887019 (AscensionClassTuning.h:40; Effect[0] aura 341 SPELL_AURA_ASCENSION_MOD_PVE_DAMAGE_DONE_PCT, BaseLevel 10, MaxLevel 60 -> -15% PvE damage done, 0.85x via Unit::GetAscensionNormalTuningDamageMultiplier, Unit.cpp:10043-10061) and L60 dummy entry 36 armor 528 (Physical factor 5500/6028 = 0.912408759, combined 0.775547445). Reference search 2026-11-27: coa-history (186 indexed logs) has 0 events for Geomancy spells (92149/680441, 574162/681119/573070, 680439, 680444/680445, 680452/578255, 706159/807048/681251, 706160/560142/561198, 805335/801615, 805336) and 3 Stoneshard events (681536: 1 cast start; 681112: 1 cast start, 1 hit 193); positive Primalist log controls: 503264 (415 casts), 803138 (16671 hits), 680421 (444 applies). Ascension snapshots (mind_of_ascension_talent.csv, class_spell.csv, advancement.tsv, sidekick/data.js 2026-09-18) confirm all 10 spells; installed server Spell.dbc governs."
+      "observe_source": "Spell.dbc 681251 BaseLevel 20, MaxLevel 0, Effect[0] BasePoints 262, DieSides 17, EffectRealPointsPerLevel 20.2 -> at L60 (lvlDiff 40): ppl bonus 808 -> raw [1071, 1087] (mean 1079). spell_bonus_data 681251 (rev_1797107633881583400.sql, owner ruling in Primalist ADR 0023) direct 1.8 Nature SP and ap_bonus 0.178. At SP 0 and reference AP 126: int32(126 x 0.178) = 22 (Unit::SpellDamageBonusDone) -> raw [1093, 1109] x 0.775547445 = [847.7, 860.1] -> window [845, 863], centre 854 (crit suppressed via 16255). Primalist active class tuning aura 887019 (AscensionClassTuning.h:40; Effect[0] aura 341 SPELL_AURA_ASCENSION_MOD_PVE_DAMAGE_DONE_PCT, BaseLevel 10, MaxLevel 60 -> -15% PvE damage done, 0.85x via Unit::GetAscensionNormalTuningDamageMultiplier, Unit.cpp:10043-10061) and L60 dummy entry 36 armor 528 (Physical factor 5500/6028 = 0.912408759, combined 0.775547445). Reference search 2026-11-27: coa-history (186 indexed logs) has 0 events for Geomancy spells (92149/680441, 574162/681119/573070, 680439, 680444/680445, 680452/578255, 706159/807048/681251, 706160/560142/561198, 805335/801615, 805336) and 3 Stoneshard events (681536: 1 cast start; 681112: 1 cast start, 1 hit 193); positive Primalist log controls: 503264 (415 casts), 803138 (16671 hits), 680421 (444 applies). Ascension snapshots (mind_of_ascension_talent.csv, class_spell.csv, advancement.tsv, sidekick/data.js 2026-09-18) confirm all 10 spells; installed server Spell.dbc governs."
     },
     {
       "spell": 706159,
@@ -14917,13 +14917,13 @@
         "school_mask": 1
       },
       "before_expected": 0,
-      "expected": 28757,
-      "after_at_least": 28747,
-      "after_at_most": 28766,
+      "expected": 28774,
+      "after_at_least": 28764,
+      "after_at_most": 28783,
       "wait_ms": 800,
       "expire_ms": 500,
       "void_on_cast_failure": true,
-      "observe_source": "At +20000 spell power (direct 1.8 Nature SP -> +36000 raw via spell_bonus_data 681251 and Unit.cpp:9917), raw [37071, 37087] x 0.775547445 = [28750.3, 28762.7] -> window [28747, 28766], centre 28757. Primalist active class tuning aura 887019 (AscensionClassTuning.h:40; Effect[0] aura 341 SPELL_AURA_ASCENSION_MOD_PVE_DAMAGE_DONE_PCT, BaseLevel 10, MaxLevel 60 -> -15% PvE damage done, 0.85x via Unit::GetAscensionNormalTuningDamageMultiplier, Unit.cpp:10043-10061) and L60 dummy entry 36 armor 528 (Physical factor 5500/6028 = 0.912408759, combined 0.775547445). Reference search 2026-11-27: coa-history (186 indexed logs) has 0 events for Geomancy spells (92149/680441, 574162/681119/573070, 680439, 680444/680445, 680452/578255, 706159/807048/681251, 706160/560142/561198, 805335/801615, 805336) and 3 Stoneshard events (681536: 1 cast start; 681112: 1 cast start, 1 hit 193); positive Primalist log controls: 503264 (415 casts), 803138 (16671 hits), 680421 (444 applies). Ascension snapshots (mind_of_ascension_talent.csv, class_spell.csv, advancement.tsv, sidekick/data.js 2026-09-18) confirm all 10 spells; installed server Spell.dbc governs."
+      "observe_source": "At +20000 spell power (direct 1.8 Nature SP -> +36000 raw via spell_bonus_data 681251 and Unit.cpp:9917) and reference AP 126 (ap_bonus 0.178 -> int32(22.4) = 22, Primalist ADR 0023), raw [37093, 37109] x 0.775547445 = [28767.4, 28779.8] -> window [28764, 28783], centre 28774. Primalist active class tuning aura 887019 (AscensionClassTuning.h:40; Effect[0] aura 341 SPELL_AURA_ASCENSION_MOD_PVE_DAMAGE_DONE_PCT, BaseLevel 10, MaxLevel 60 -> -15% PvE damage done, 0.85x via Unit::GetAscensionNormalTuningDamageMultiplier, Unit.cpp:10043-10061) and L60 dummy entry 36 armor 528 (Physical factor 5500/6028 = 0.912408759, combined 0.775547445). Reference search 2026-11-27: coa-history (186 indexed logs) has 0 events for Geomancy spells (92149/680441, 574162/681119/573070, 680439, 680444/680445, 680452/578255, 706159/807048/681251, 706160/560142/561198, 805335/801615, 805336) and 3 Stoneshard events (681536: 1 cast start; 681112: 1 cast start, 1 hit 193); positive Primalist log controls: 503264 (415 casts), 803138 (16671 hits), 680421 (444 applies). Ascension snapshots (mind_of_ascension_talent.csv, class_spell.csv, advancement.tsv, sidekick/data.js 2026-09-18) confirm all 10 spells; installed server Spell.dbc governs."
     },
     {
       "spell": 706159,
@@ -28717,6 +28717,7 @@
       "target": "dummy",
       "cast_in_before": false,
       "cast_power": 1000,
+      "player_attack_power": 2000,
       "phase_auras": [
         [
           33143,
@@ -28737,13 +28738,13 @@
         "target": "dummy"
       },
       "before_expected": 0,
-      "expected": 546,
-      "after_at_least": 538,
-      "after_at_most": 554,
+      "expected": 706,
+      "after_at_least": 698,
+      "after_at_most": 715,
       "wait_ms": 1500,
       "expire_ms": 500,
       "void_on_cast_failure": true,
-      "observe_source": "${$m3+0} = 634.433 min roll (Spell.dbc 502724 Effect[2] SPELL_EFFECT_SCHOOL_DAMAGE, SchoolMask 8 Nature, BasePoints 613, DieSides 17, RealPointsPerLevel 10.2167, BaseLevel 58, MaxLevel 64 -> at level 60: 613 + 20.4334 + (1..17) = 634..650; ref SP 0). Primalist class tuning aura 887019 (-15%, AscensionClassTuning.h:40) scales to floor((634..650) * 0.85) = 538..552 (bounds [538, 554] exclude 0, untuned 634..650, and doubled). Preconditions 33143 (non-crit) and 823764 (unresisted) ensure clean Nature hit; uncast control reads 0. Reference search 2026-11-27: see rush_displacement."
+      "observe_source": "${$m3+0} = 634.433 min roll (Spell.dbc 502724 Effect[2] SPELL_EFFECT_SCHOOL_DAMAGE, SchoolMask 8 Nature, BasePoints 613, DieSides 17, RealPointsPerLevel 10.2167, BaseLevel 58, MaxLevel 64 -> at level 60: 613 + 20.4334 + (1..17) = 634..650; ref SP 0). spell_bonus_data 500696 (rev_1797107633881583400.sql, owner ruling in Primalist ADR 0023, served to rank 502724 through spell_ranks) adds 0.128 SP and 0.089 AP: the player_attack_power fixture raises the reference AP 126 to 2126, int32(189.214) = 189 -> 823..839. Primalist class tuning aura 887019 (-15%, AscensionClassTuning.h:40) scales to floor((823..839) * 0.85) = 699..713 (bounds [698, 715] exclude 0, untuned 823..839, the 538..552 without the attack power term, the 618..632 of half the coefficient and the 860..873 of a doubled one). Preconditions 33143 (non-crit) and 823764 (unresisted) ensure clean Nature hit; uncast control reads 0. Reference search 2026-11-27: see rush_displacement."
     },
     {
       "spell": 502724,
@@ -31645,20 +31646,20 @@
           "dy": 0,
           "health": 500,
           "maximum": 50000
-        }
-      ],
-      "creatures": [
-        {
-          "id": "c1",
-          "entry": 631,
-          "distance": 3,
-          "faction": 35
         },
         {
-          "id": "c2",
-          "entry": 631,
-          "distance": 5,
-          "faction": 35
+          "id": "a8",
+          "dx": 10,
+          "dy": 0,
+          "health": 500,
+          "maximum": 50000
+        },
+        {
+          "id": "a9",
+          "dx": 11,
+          "dy": 0,
+          "health": 500,
+          "maximum": 50000
         }
       ],
       "casts": [
@@ -31721,7 +31722,7 @@
           "witness": "treatment"
         }
       ],
-      "observe_source": "$i = 8 (Spell.dbc 572878 MaxAffectedTargets=8, Effect[0] SPELL_EFFECT_HEAL TargetA=31 TARGET_UNIT_DEST_AREA_ALLY, RadiusIndex 20 = 25 yd, PowerType 1 Rage ManaCost 400). 10 assistable units stand inside 10 yd: caster, 7 grouped allies (a1..a7), and 2 assistable creatures (entry 631, faction 35, CREATURE_TYPE_FLAG_TREAT_AS_RAID_UNIT 0x1000). 7 casts of 572878 yield exactly 56 heals (8 per cast, not 10); by exact inclusion-exclusion over 10 candidates (P(unit missed once) = 2/10, P(pair missed once) = 1/45), P(>=1 unit missed across 7 draws of 8 of 10) = 10*(0.2)^7 - 45*(1/45)^7 = 0.0128% per run (0.0256% per two-run pair, < 0.1%), so witness='treatment' proves every candidate was eligible. coa-history: 572878 has 976 casts, 7172 SPELL_HEAL (164..2700, mean 1013.0), 1831 SPELL_DAMAGE across 8 logs. Reference search 2026-11-27: checked ~/CoaServer/reference snapshots (bindmysoul/talents.normalized.json, ascension-data/extracted/advancement.tsv, coabuildhub/spells_master_index.json) and ~/Projects/coa-log-history/coa-history; installed /srv/coa/server-data/dbc Spell.dbc and pending_db_world govern."
+      "observe_source": "$i = 8 (Spell.dbc 572878 MaxAffectedTargets=8, Effect[0] SPELL_EFFECT_HEAL TargetA=31 TARGET_UNIT_DEST_AREA_ALLY, RadiusIndex 20 = 25 yd, PowerType 1 Rage ManaCost 400). Seismic Wave heals players only (owner ruling G5, #13957: spell_ascension_seismic_wave drops non-player units before the 8 are drawn), so the candidates are players: 10 players stand inside 12 yd, the caster and 9 grouped raid allies (a1..a9, schema 2). 7 casts of 572878 yield exactly 56 heals (8 per cast, not 10); by exact inclusion-exclusion over 10 candidates (P(unit missed once) = 2/10, P(pair missed once) = 1/45), P(>=1 unit missed across 7 draws of 8 of 10) = 10*(0.2)^7 - 45*(1/45)^7 = 0.0128% per run (0.0256% per two-run pair, < 0.1%), so witness='treatment' proves every candidate was eligible. Until #13957 the 10 candidates were the caster, 7 allies and 2 assistable creatures (entry 631, faction 35, CREATURE_TYPE_FLAG_TREAT_AS_RAID_UNIT 0x1000); with the players-only filter those creatures are never healed. coa-history: 572878 has 976 casts, 7172 SPELL_HEAL (164..2700, mean 1013.0), 1831 SPELL_DAMAGE across 8 logs. Reference search 2026-11-27: checked ~/CoaServer/reference snapshots (bindmysoul/talents.normalized.json, ascension-data/extracted/advancement.tsv, coabuildhub/spells_master_index.json) and ~/Projects/coa-log-history/coa-history; installed /srv/coa/server-data/dbc Spell.dbc and pending_db_world govern."
     },
     {
       "spell": 572878,
@@ -37111,7 +37112,7 @@
       "variant": "damage_taken_physical",
       "label_suffix": "damage_taken_physical",
       "judge": "damage_ratio",
-      "expected": 0.4,
+      "expected": 0.375,
       "quote": "Reduces all damage taken by $s1%",
       "strike_spell": 92559,
       "striker_spell_hit": true,
@@ -37176,7 +37177,7 @@
       "variant": "damage_taken_magic",
       "label_suffix": "damage_taken_magic",
       "judge": "damage_ratio",
-      "expected": 0.4,
+      "expected": 0.375,
       "quote": "Reduces all damage taken by $s1%",
       "strike_spell": 41394,
       "striker_spell_hit": true,
@@ -40847,14 +40848,14 @@
       "observe_source": "Upper-cut bound companion to primal_rush_open for Thane's Guidance 680410. Same 3 auto-attacks (melee_damage_count 3 -> 6, spell_cast_count 680411: 0 -> 3, distance_2d precondition == 3 yd): retrying Primal Rush 502724 at 1600+200+200+200+19600 = 21800 ms (-200 ms before 22000 ms, strictly inside -10% = 21700 ms) is refused 67 in both phases, bracketing the -1000 ms/swing cut strictly inside +-10%. Reference search 2026-11-27: ~/Projects/coa-log-history/coa-history (186 indexed logs, Primalist positive controls 803138 Geode Barrage 16671 hits, 804002 Geode 6030 hits, 520841 Soothing Touch 15 casts, 805107 Earthmother's Binding 10 casts / 807858 243 splits, 504784 Thorns 2 applies / 2 broken_spell / 1 tick) and ~/CoaServer/reference/snapshots/ (bindmysoul/talents.normalized.json, ascension-data/coabuildhub/spells_master_index.json) checked; installed /srv/coa/server-data/dbc/Spell.dbc and data/sql/updates/pending_db_world/ govern."
     },
     {
-      "spell": 552011,
+      "spell": 560034,
       "name": "Resilient Constitution",
       "kind": "taken_hit",
       "variant": "players",
       "label_suffix": "players",
       "judge": "damage_ratio",
       "expected": 0.5,
-      "quote": "Damage taken from other players is reduced.",
+      "quote": "Damage taken from other players is significantly reduced.",
       "strike_spell": 41394,
       "striker_race": 2,
       "trials": 10,
@@ -40864,12 +40865,12 @@
         {
           "name": "control",
           "unlearn": [
-            552011
+            560034
           ],
           "checks": [
             {
               "metric": "aura",
-              "spell": 552011,
+              "spell": 560034,
               "equals": 0
             }
           ]
@@ -40877,28 +40878,28 @@
         {
           "name": "treatment",
           "learn": [
-            552011
+            560034
           ],
           "checks": [
             {
               "metric": "aura",
-              "spell": 552011,
+              "spell": 560034,
               "equals": 1
             }
           ]
         }
       ],
-      "observe_source": "Resilient Constitution 552011 (Necromancer ADR 0540 taken_hit precedent) is granted to every Primalist at level 1 (AscensionCustomClassData.h:790 {31, 1, 552011}, AscensionLiveBaselineData.h:316 {31, 0, 552011}); AscensionNecromancerContracts.cpp:48-51 rewrites its DBC aura 108 effects to dummy, and Unit::ApplyResilience (Unit.cpp:16907-16908) calls ResilientConstitution::Reduce (AscensionResilientConstitution.h) keeping 1 - DamageReductionPct/100 = 0.5 (coa.conf.dist CoA.ResilientConstitution.DamageReductionPct 50). Primalist class tuning aura 887019 (-15% PvE damage done, 0% damage taken) skips player targets (Unit.cpp:10049) so PvP strikes are unaffected. Control unlearns 552011 (read 0), treatment learns 552011 (read 1); PvP-flagged level 60 Orc (race 2) Primalist casts 41394 (1100 Holy) 10 times at Human Primalist caster at 20000 HP; non-crit hits compared (expected 0.5). Reference search 2026-11-27: ~/Projects/coa-log-history/coa-history (186 indexed logs, Primalist positive controls 803138 Geode Barrage 16671 hits, 804002 Geode 6030 hits, 520841 Soothing Touch 15 casts, 805107 Earthmother's Binding 10 casts / 807858 243 splits, 504784 Thorns 2 applies / 2 broken_spell / 1 tick) and ~/CoaServer/reference/snapshots/ (bindmysoul/talents.normalized.json, ascension-data/coabuildhub/spells_master_index.json) checked; installed /srv/coa/server-data/dbc/Spell.dbc and data/sql/updates/pending_db_world/ govern."
+      "observe_source": "Resilient Constitution 560034 (Necromancer ADR 0540 taken_hit precedent) is granted to every Primalist at level 1 (AscensionCustomClassData.h:790 {31, 1, 560034}, AscensionLiveBaselineData.h:316 {31, 0, 560034}); SpellInfoCorrections.cpp rewrites its DBC aura 108 effects to dummy, and Unit::ApplyResilience (Unit.cpp:16907-16908) calls ResilientConstitution::Reduce (AscensionResilientConstitution.h) keeping 1 - DamageReductionPct/100 = 0.5 (coa.conf.dist CoA.ResilientConstitution.DamageReductionPct 50). Primalist class tuning aura 887019 (-15% PvE damage done, 0% damage taken) skips player targets (Unit.cpp:10049) so PvP strikes are unaffected. Control unlearns 560034 (read 0), treatment learns 560034 (read 1); PvP-flagged level 60 Orc (race 2) Primalist casts 41394 (1100 Holy) 10 times at Human Primalist caster at 20000 HP; non-crit hits compared (expected 0.5). Reference search 2026-11-27: ~/Projects/coa-log-history/coa-history (186 indexed logs, Primalist positive controls 803138 Geode Barrage 16671 hits, 804002 Geode 6030 hits, 520841 Soothing Touch 15 casts, 805107 Earthmother's Binding 10 casts / 807858 243 splits, 504784 Thorns 2 applies / 2 broken_spell / 1 tick) and ~/CoaServer/reference/snapshots/ (bindmysoul/talents.normalized.json, ascension-data/coabuildhub/spells_master_index.json) checked; installed /srv/coa/server-data/dbc/Spell.dbc and data/sql/updates/pending_db_world/ govern."
     },
     {
-      "spell": 552011,
+      "spell": 560034,
       "name": "Resilient Constitution",
       "kind": "taken_hit",
       "variant": "player_crits",
       "label_suffix": "player_crits",
       "judge": "damage_ratio",
-      "expected": 0.4,
-      "quote": "Critical damage taken from players is reduced by another 20%.",
+      "expected": 0.375,
+      "quote": "Critical damage taken from players is reduced by another 25%.",
       "strike_spell": 41394,
       "striker_race": 2,
       "striker_force_crit": "spell",
@@ -40910,12 +40911,12 @@
         {
           "name": "control",
           "unlearn": [
-            552011
+            560034
           ],
           "checks": [
             {
               "metric": "aura",
-              "spell": 552011,
+              "spell": 560034,
               "equals": 0
             }
           ]
@@ -40923,28 +40924,28 @@
         {
           "name": "treatment",
           "learn": [
-            552011
+            560034
           ],
           "checks": [
             {
               "metric": "aura",
-              "spell": 552011,
+              "spell": 560034,
               "equals": 1
             }
           ]
         }
       ],
-      "observe_source": "Critical-hit arm of Resilient Constitution 552011 (Necromancer ADR 0540 precedent; Unit.cpp:16907-16908 ResilientConstitution::Reduce keeps a further 1 - CriticalReductionPct/100 = 0.8 on player crits -> 0.5 * 0.8 = 0.4, coa.conf.dist CoA.ResilientConstitution.CriticalReductionPct 20). Orc (race 2) Primalist striker holds forced spell crit rating (100000) and casts 41394 10 times at Human Primalist caster; critical hits compared (expected 0.4). Reference search 2026-11-27: ~/Projects/coa-log-history/coa-history (186 indexed logs, Primalist positive controls 803138 Geode Barrage 16671 hits, 804002 Geode 6030 hits, 520841 Soothing Touch 15 casts, 805107 Earthmother's Binding 10 casts / 807858 243 splits, 504784 Thorns 2 applies / 2 broken_spell / 1 tick) and ~/CoaServer/reference/snapshots/ (bindmysoul/talents.normalized.json, ascension-data/coabuildhub/spells_master_index.json) checked; installed /srv/coa/server-data/dbc/Spell.dbc and data/sql/updates/pending_db_world/ govern."
+      "observe_source": "Critical-hit arm of Resilient Constitution 560034 (Necromancer ADR 0540 precedent; Unit.cpp:16907-16908 ResilientConstitution::Reduce keeps a further 1 - CriticalReductionPct/100 = 0.75 on player crits -> 0.5 * 0.75 = 0.375, coa.conf.dist CoA.ResilientConstitution.CriticalReductionPct 25). Orc (race 2) Primalist striker holds forced spell crit rating (100000) and casts 41394 10 times at Human Primalist caster; critical hits compared (expected 0.375). Reference search 2026-11-27: ~/Projects/coa-log-history/coa-history (186 indexed logs, Primalist positive controls 803138 Geode Barrage 16671 hits, 804002 Geode 6030 hits, 520841 Soothing Touch 15 casts, 805107 Earthmother's Binding 10 casts / 807858 243 splits, 504784 Thorns 2 applies / 2 broken_spell / 1 tick) and ~/CoaServer/reference/snapshots/ (bindmysoul/talents.normalized.json, ascension-data/coabuildhub/spells_master_index.json) checked; installed /srv/coa/server-data/dbc/Spell.dbc and data/sql/updates/pending_db_world/ govern."
     },
     {
-      "spell": 552011,
+      "spell": 560034,
       "name": "Resilient Constitution",
       "kind": "taken_hit",
       "variant": "creatures",
       "label_suffix": "creatures",
       "judge": "damage_ratio",
       "expected": 1.0,
-      "quote": "Damage taken from other players is reduced.",
+      "quote": "Damage taken from other players is significantly reduced.",
       "strike_spell": 41394,
       "trials": 10,
       "caster_health_pct": 100,
@@ -40953,12 +40954,12 @@
         {
           "name": "control",
           "unlearn": [
-            552011
+            560034
           ],
           "checks": [
             {
               "metric": "aura",
-              "spell": 552011,
+              "spell": 560034,
               "equals": 0
             }
           ]
@@ -40966,18 +40967,18 @@
         {
           "name": "treatment",
           "learn": [
-            552011
+            560034
           ],
           "checks": [
             {
               "metric": "aura",
-              "spell": 552011,
+              "spell": 560034,
               "equals": 1
             }
           ]
         }
       ],
-      "observe_source": "Creature negative control for Resilient Constitution 552011 (Necromancer ADR 0540 precedent): creature striker casts 41394 (1100 Holy) 10 times at Human Primalist caster without vs with 552011; damage is unchanged (ratio 1.00), proving Resilient Constitution applies only to player-controlled damage. Reference search 2026-11-27: ~/Projects/coa-log-history/coa-history (186 indexed logs, Primalist positive controls 803138 Geode Barrage 16671 hits, 804002 Geode 6030 hits, 520841 Soothing Touch 15 casts, 805107 Earthmother's Binding 10 casts / 807858 243 splits, 504784 Thorns 2 applies / 2 broken_spell / 1 tick) and ~/CoaServer/reference/snapshots/ (bindmysoul/talents.normalized.json, ascension-data/coabuildhub/spells_master_index.json) checked; installed /srv/coa/server-data/dbc/Spell.dbc and data/sql/updates/pending_db_world/ govern."
+      "observe_source": "Creature negative control for Resilient Constitution 560034 (Necromancer ADR 0540 precedent): creature striker casts 41394 (1100 Holy) 10 times at Human Primalist caster without vs with 560034; damage is unchanged (ratio 1.00), proving Resilient Constitution applies only to player-controlled damage. Reference search 2026-11-27: ~/Projects/coa-log-history/coa-history (186 indexed logs, Primalist positive controls 803138 Geode Barrage 16671 hits, 804002 Geode 6030 hits, 520841 Soothing Touch 15 casts, 805107 Earthmother's Binding 10 casts / 807858 243 splits, 504784 Thorns 2 applies / 2 broken_spell / 1 tick) and ~/CoaServer/reference/snapshots/ (bindmysoul/talents.normalized.json, ascension-data/coabuildhub/spells_master_index.json) checked; installed /srv/coa/server-data/dbc/Spell.dbc and data/sql/updates/pending_db_world/ govern."
     },
     {
       "spell": 500615,
@@ -45529,7 +45530,7 @@
     },
     {
       "spell": 570335,
-      "name": "Mend Animal Spirit (heals pet for 880 health over 5 ticks)",
+      "name": "Mend Animal Spirit (heals pet for 880 health plus its attack power share over 5 ticks)",
       "kind": "metric_delta",
       "variant": "heal_total",
       "label_suffix": "heal_total",
@@ -45585,9 +45586,9 @@
               "target_pet": true
             },
             "before_expected": 0,
-            "expected": 880,
+            "expected": 980,
             "tolerance": 0,
-            "source": "Damaged pet (100/10000 HP) receives all 880 effective healing without overheal."
+            "source": "Damaged pet (100/10000 HP) receives all 980 effective healing without overheal."
           }
         ]
       },
@@ -45598,12 +45599,12 @@
         "target_pet": true
       },
       "before_expected": 0,
-      "expected": 880,
+      "expected": 980,
       "tolerance": 0,
       "wait_ms": 16000,
       "expire_ms": 500,
       "void_on_cast_failure": true,
-      "observe_source": "$o1 = 880 (Spell.dbc 570335 Effect[0] aura 8 SPELL_AURA_PERIODIC_HEAL, BasePoints 25 + DieSides 1 = 26, RealPointsPerLevel 3.0, BaseLevel 10, MaxLevel 0, SkillLineAbility line 110 -> at level 60: 26 + 3.0 * (60 - 10) = 176 per tick; EffectAmplitude 3000 ms over DurationIndex 8 = 15000 ms -> 5 * 176 = 880; ManaCostPercentage 15, cast_power 2000; 887019 Effect[2] healing mod = 0%, ref SP = 0). Precondition aura 984954 (-1000% spell crit on caster) prevents heal crits; pet_health [100, 10000] prevents overheal. Uncast control reads 0; after real cast of 570335 on pet (target_pet: true) and 16000 ms wait, reads spell_heal_total = 880, spell_effective_heal_total = 880, and spell_heal_count = 5 (tol 0, excludes 0 and 1760). coa-history 570335: 6 casts / 22 SPELL_PERIODIC_HEAL across 4 logs. Reference search 2026-11-27: checked ~/CoaServer/reference snapshots (bindmysoul/talents.normalized.json, ascension-data/extracted/advancement.tsv, coabuildhub/spells_master_index.json) and ~/Projects/coa-log-history/coa-history (186 indexed logs, positive controls 574302 62 casts, 502732 515 casts, 706494 682 casts, 704098 1657 ticks); installed /srv/coa/server-data/dbc Spell.dbc and pending_db_world govern."
+      "observe_source": "$o1 = 880 (Spell.dbc 570335 Effect[0] aura 8 SPELL_AURA_PERIODIC_HEAL, BasePoints 25 + DieSides 1 = 26, RealPointsPerLevel 3.0, BaseLevel 10, MaxLevel 0, SkillLineAbility line 110 -> at level 60: 26 + 3.0 * (60 - 10) = 176 per tick; EffectAmplitude 3000 ms over DurationIndex 8 = 15000 ms -> 5 * 176 = 880; ManaCostPercentage 15, cast_power 2000; 887019 Effect[2] healing mod = 0%, ref SP = 0). spell_bonus_data 570335 (rev_1797107633881583400.sql, owner ruling in Primalist ADR 0023) adds dot_bonus 0.218 SP and ap_dot_bonus 0.162 AP per tick: at reference AP 126, int32(20.41) = 20 (Unit::SpellHealingBonusDone) -> 196 per tick, 5 * 196 = 980. Precondition aura 984954 (-1000% spell crit on caster) prevents heal crits; pet_health [100, 10000] prevents overheal. Uncast control reads 0; after real cast of 570335 on pet (target_pet: true) and 16000 ms wait, reads spell_heal_total = 980, spell_effective_heal_total = 980, and spell_heal_count = 5 (tol 0, excludes 0, the 880 without the attack power term, and 1960). coa-history 570335: 6 casts / 22 SPELL_PERIODIC_HEAL across 4 logs. Reference search 2026-11-27: checked ~/CoaServer/reference snapshots (bindmysoul/talents.normalized.json, ascension-data/extracted/advancement.tsv, coabuildhub/spells_master_index.json) and ~/Projects/coa-log-history/coa-history (186 indexed logs, positive controls 574302 62 casts, 502732 515 casts, 706494 682 casts, 704098 1657 ticks); installed /srv/coa/server-data/dbc Spell.dbc and pending_db_world govern."
     },
     {
       "spell": 570335,
@@ -53072,7 +53073,7 @@
               1,
               2
             ],
-            "expected": 0.4,
+            "expected": 0.375,
             "tolerance": 0.005,
             "floor_count": 2,
             "source": "AscensionPrimalistSecondary.cpp:92: each of MH 520566 and OH 504240 triggers 555732 for int32(hit * 40 / 100), so sum(555732) / (520566 + 504240) == 0.40 +- 0.005."

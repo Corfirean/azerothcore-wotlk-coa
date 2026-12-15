@@ -12,7 +12,9 @@
  *   Fierce Draconic Strike  every 24.8s   tank
  *   Freezing Breath         every 20s     2s cast, six pulses in a 30-yard cone:
  *                                         frost damage and -15% speed per pulse;
- *                                         six stacks freeze the target solid
+ *                                         six stacks freeze the target solid;
+ *                                         pets and guardians count, and the cone
+ *                                         follows a taunt
  *   Chill                   every 31s     the stock aura, kept by Ascension
  *   Blizzard                every 15s     2s cast at a player; 30 seconds of ice
  *                                         shards at that spot
@@ -37,7 +39,7 @@
  *                                         2500 in 15 yards, throwing allies away
  *   Fierce Blow             every 8.7s    tank
  *   Capture Soul            on death      a dying player heals him for up to 75,000
- *   Berserk                 at 3 minutes
+ *   Berserk                 at 10 minutes
  *
  * Not in the logs, therefore not here: Azuregos' Warp (it sits in his spell
  * block but never fired).
@@ -148,6 +150,26 @@ namespace
         return out;
     }
 
+    std::vector<Unit*> TargetsNear(Creature* me, float range, std::function<bool(Unit*)> const& accept = nullptr)
+    {
+        std::vector<Unit*> out;
+        auto add = [&](Unit* u)
+        {
+            if (u && u->IsAlive() && me->IsWithinDistInMap(u, range) && (!accept || accept(u))
+                && std::find(out.begin(), out.end(), u) == out.end())
+                out.push_back(u);
+        };
+        me->GetMap()->DoForAllPlayers([&](Player* p)
+        {
+            if (p->IsGameMaster())
+                return;
+            add(p);
+            for (Unit* controlled : p->m_Controlled)
+                add(controlled);
+        });
+        return out;
+    }
+
     constexpr float CONE_ARC = float(M_PI) / 2;
 
     // A shared base: world bosses fight on a clock and keep a separate one for
@@ -160,6 +182,7 @@ namespace
         {
             events.Reset();
             _clock.Reset();
+            _facingLocked = false;
             ApplyWorldHealth(me);
         }
 
@@ -184,7 +207,12 @@ namespace
                 Tick(tick);
 
             if (me->HasUnitState(UNIT_STATE_CASTING))
+            {
+                Unit* victim = me->GetVictim();
+                if (!_facingLocked && victim && !me->HasInArc(float(M_PI) / 3, victim))
+                    me->SetFacingToObject(victim);
                 return;
+            }
 
             while (uint32 eventId = events.ExecuteEvent())
             {
@@ -205,6 +233,7 @@ namespace
     protected:
         EventMap events;
         EventMap _clock;
+        bool _facingLocked = false;
     };
 
     // --------------------------------------------------------------- Azuregos
@@ -298,7 +327,17 @@ namespace
             if (spell->Id == SPELL_FREEZING_BREATH_CAST)
             {
                 _pulses = 6;
+                if (Unit* victim = me->GetVictim())
+                    _breathAngle = me->GetAngle(victim);
+                else
+                    _breathAngle = me->GetOrientation();
+                _facingLocked = true;
+                me->SetFacingTo(_breathAngle);
+                me->SetOrientation(_breathAngle);
                 DoCastVictim(SPELL_FROST_BREATH_CONE, true);
+                _breathTarget = me->GetVictim() ? me->GetVictim()->GetGUID() : ObjectGuid::Empty;
+                for (Unit* u : TargetsNear(me, 30.0f))
+                    u->RemoveAurasDueToSpell(SPELL_FROST_BREATH_CONE);
                 _clock.ScheduleEvent(TK_BREATH_PULSE, 0ms);
             }
             else if (spell->Id == SPELL_BLIZZARD_CAST)
@@ -325,7 +364,24 @@ namespace
                 case TK_BREATH_PULSE:
                 {
                     uint32 const slow = sSpellMgr->GetSpellIdForDifficulty(SPELL_FREEZING_BREATH_SLOW, me);
-                    for (Player* p : PlayersNear(me, 30.0f, [&](Player* x) { return me->isInFront(x, CONE_ARC); }))
+                    for (Unit* u : TargetsNear(me, 30.0f))
+                        u->RemoveAurasDueToSpell(SPELL_FROST_BREATH_CONE);
+                    Unit* victim = me->GetVictim();
+                    if (victim && victim->GetGUID() != _breathTarget)
+                    {
+                        _breathTarget = victim->GetGUID();
+                        _breathAngle = me->GetAngle(victim);
+                        me->SetFacingTo(_breathAngle);
+                        me->SetOrientation(_breathAngle);
+                    }
+                    auto inCone = [&](Unit* x)
+                    {
+                        float diff = std::fabs(Position::NormalizeOrientation(me->GetAngle(x) - _breathAngle));
+                        if (diff > float(M_PI))
+                            diff = 2 * float(M_PI) - diff;
+                        return diff <= CONE_ARC / 2;
+                    };
+                    for (Unit* p : TargetsNear(me, 30.0f, inCone))
                     {
                         me->CastSpell(p, SPELL_FREEZING_BREATH_HIT, true);
                         Aura* a = p->GetAura(slow);
@@ -333,7 +389,7 @@ namespace
                         if (stacks >= 6)
                         {
                             p->RemoveAurasDueToSpell(slow);
-                            me->CastSpell(p, SPELL_FROZEN_SOLID, true);
+                            me->AddAura(SPELL_FROZEN_SOLID, p);
                         }
                         else if (a)
                         {
@@ -341,10 +397,12 @@ namespace
                             a->RefreshDuration();
                         }
                         else
-                            me->CastSpell(p, slow, true);
+                            me->AddAura(slow, p);
                     }
                     if (--_pulses)
                         _clock.ScheduleEvent(TK_BREATH_PULSE, 500ms);
+                    else
+                        _facingLocked = false;
                     break;
                 }
                 case TK_ICE_SPIKES:
@@ -370,6 +428,8 @@ namespace
 
     private:
         uint8 _pulses = 0;
+        float _breathAngle = 0.0f;
+        ObjectGuid _breathTarget;
         Position _blizzardSpot;
         std::vector<Position> _spikes;
     };
@@ -422,7 +482,7 @@ namespace
             events.ScheduleEvent(EK_VOLLEY, 11500ms);
             events.ScheduleEvent(EK_REFLECTION, 12s);
             events.ScheduleEvent(EK_FIERCE, 13s);
-            events.ScheduleEvent(EK_BERSERK, 3min);
+            events.ScheduleEvent(EK_BERSERK, 10min);
             _clock.ScheduleEvent(TK_SECOND, 1s);
         }
 

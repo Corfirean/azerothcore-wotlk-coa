@@ -335,6 +335,7 @@ public: /* PlayerScript */
     void OnPlayerUpdate(Player* player, uint32 p_time);
     void OnPlayerPVPKill(Player* killer, Player* killed);
     void OnPlayerPVPFlagChange(Player* player, bool state);
+    bool OnPlayerCanBePvPFlagged(Player* player);
     void OnPlayerCreatureKill(Player* killer, Creature* killed);
     void OnPlayerCreatureKilledByPet(Player* petOwner, Creature* killed);
     void OnPlayerKilledByCreature(Creature* killer, Player* killed);
@@ -351,7 +352,7 @@ public: /* PlayerScript */
     uint8 GetMaxAllowedLevel(Player* player);
     bool OnPlayerHasNoBonusExperience(Player* player);
     bool OnPlayerHoldsTankOrHealerRole(Player const* player);
-    void OnPlayerHonorableKillingBlow(Player* killer, Player* victim);
+    void OnPlayerHonorableKillingBlow(Player* killer, Player* victim, bool directPlayerKill);
     bool OnPlayerReputationChange(Player* player, uint32 factionID, int32& standing, bool incremental);
     void OnPlayerReputationRankChange(Player* player, uint32 factionID, ReputationRank newRank, ReputationRank oldRank, bool increased);
     void OnPlayerGiveReputation(Player* player, int32 factionID, float& amount, ReputationSource repSource);
@@ -456,6 +457,7 @@ public: /* PlayerScript */
     void OnPlayerUpdateGatheringSkill(Player* player, uint32 skillId, uint32 currentLevel, uint32 gray, uint32 green, uint32 yellow, uint32& gain);
     void OnPlayerUpdateCraftingSkill(Player* player, SkillLineAbilityEntry const* skill, uint32 currentLevel, uint32& gain);
     bool OnPlayerUpdateFishingSkill(Player* player, int32 skill, int32 zone_skill, int32 chance, int32 roll);
+    void OnPlayerOpenWaterFishingCatch(Player* player, GameObject* bobber, int32 zone_skill);
     bool OnPlayerCanAreaExploreAndOutdoor(Player* player);
     void OnPlayerVictimRewardBefore(Player* player, Player* victim, uint32& killer_title, int32& victim_rank);
     void OnPlayerVictimRewardAfter(Player* player, Player* victim, uint32& killer_title, int32& victim_rank, float& honor_f);
@@ -674,6 +676,7 @@ public: /* UnitScript */
     void ModifySpellMissChance(Unit const* caster, Unit const* victim, SpellInfo const* spellInfo, int32& missChance);
     void OnAuraApply(Unit* /*unit*/, Aura* /*aura*/);
     void OnAuraRemove(Unit* unit, AuraApplication* aurApp, AuraRemoveMode mode);
+    void OnAuraStackAmountChange(Unit* unit, Aura* aura, uint8 oldStackAmount);
     void OnSendAuraUpdate(Unit* target, Player* receiver, AuraApplication const* application, bool remove);
     bool IfNormalReaction(Unit const* unit, Unit const* target, ReputationRank& repRank);
     bool CanUnitAttack(Unit const* attacker, Unit const* target, SpellInfo const* spell);
@@ -709,6 +712,30 @@ public: /* AllMapScript */
     void OnBeforeCreateInstanceScript(InstanceMap* instanceMap, InstanceScript** instanceData, bool load, std::string data, uint32 completedEncounterMask);
     void OnDestroyInstance(MapInstanced* mapInstanced, Map* map);
     void OnResolveEncounterMechanic(Map* map, uint32 encounterId, uint32 mechanicId, uint8 mechanicType, uint32 authoredValue, uint32& resolvedValue);
+
+public: /* CombatLogScript */
+    void OnCombatLogDamage(Map* map, Unit const* source, ObjectGuid sourceGuid, Unit const* target, uint32 spellId,
+        uint32 schoolMask, CombatLogDamageKind kind, uint32 amount, uint32 overkill, uint32 absorbed, uint32 resisted,
+        uint32 blocked, bool crit);
+    void OnCombatLogMiss(Map* map, Unit const* source, Unit const* target, uint32 spellId, bool isSpell,
+        uint8 missInfo, uint32 absorbed);
+    void OnCombatLogHeal(Map* map, Unit const* source, ObjectGuid sourceGuid, Unit const* target, uint32 spellId,
+        bool isPeriodic, uint32 amount, uint32 overheal, uint32 absorbed, bool crit);
+    void OnCombatLogAura(Map* map, Unit const* caster, ObjectGuid casterGuid, Unit const* target, uint32 spellId,
+        CombatLogAuraOp op, uint16 stacks, bool isDebuff);
+    void OnCombatLogCast(Map* map, Unit const* caster, Unit const* target, uint32 spellId, bool isGo);
+    void OnCombatLogDispel(Map* map, Unit const* caster, Unit const* target, uint32 spellId, uint32 extraSpellId,
+        CombatLogDispelOp op);
+    void OnCombatLogEnergize(Map* map, Unit const* source, ObjectGuid sourceGuid, Unit const* target, uint32 spellId,
+        uint8 powerType, uint32 amount);
+    void OnCombatLogDeath(Map* map, Unit const* victim, Unit const* killer);
+    void OnCombatLogEncounterState(Map* map, uint32 encounterId, uint32 bossEntry, char const* bossName, uint8 state);
+    void OnCombatLogMythicPlusStart(Map* map, uint32 lfgId, uint32 level, std::vector<uint32> const& affixes,
+        uint32 timeLimitMs, uint32 forcesReq);
+    void OnCombatLogMythicPlusEnd(Map* map, bool completed, bool timed, uint32 elapsedMs, uint32 forces,
+        uint32 forcesReq);
+    void OnCombatLogAbsorb(Map* map, Unit const* shieldCaster, ObjectGuid shieldCasterGuid, Unit const* victim,
+        uint32 shieldSpellId, uint32 absorbed, Unit const* attacker, ObjectGuid attackerGuid, uint32 attackSpellId);
 
 public: /* BattlefieldScript */
     void OnBattlefieldPlayerEnterZone(Battlefield* bf, Player* player);
@@ -845,14 +872,14 @@ public: /* CommandSC */
 
 public: /* DatabaseScript */
 
-    bool OnDatabasesLoading();
+    bool OnModuleDatabasesLoading();
     void OnAfterDatabasesLoaded(uint32 updateFlags);
     void OnAfterDatabaseLoadCreatureTemplates(std::vector<CreatureTemplate*> creatureTemplateStore);
-    void OnDatabasesKeepAlive();
-    void OnDatabasesClosing();
+    void OnModuleDatabasesKeepAlive();
+    void OnModuleDatabasesClosing();
     void OnDatabaseWarnAboutSyncQueries(bool apply);
     void OnDatabaseSelectIndexLogout(Player* player, uint32& statementIndex, uint32& statementParam);
-    void OnDatabaseGetDBRevision(std::string& revision);
+    void OnDatabaseGetDBRevision(std::map<std::string, std::string>& revisions);
 
 public: /* WorldObjectScript */
 
@@ -1098,6 +1125,7 @@ extern template class AC_SCRIPT_REGISTRY_API ScriptRegistry<AuctionHouseScript>;
 extern template class AC_SCRIPT_REGISTRY_API ScriptRegistry<BattlefieldScript>;
 extern template class AC_SCRIPT_REGISTRY_API ScriptRegistry<BattlegroundMapScript>;
 extern template class AC_SCRIPT_REGISTRY_API ScriptRegistry<BattlegroundScript>;
+extern template class AC_SCRIPT_REGISTRY_API ScriptRegistry<CombatLogScript>;
 extern template class AC_SCRIPT_REGISTRY_API ScriptRegistry<CommandScript>;
 extern template class AC_SCRIPT_REGISTRY_API ScriptRegistry<ConditionScript>;
 extern template class AC_SCRIPT_REGISTRY_API ScriptRegistry<CreatureScript>;

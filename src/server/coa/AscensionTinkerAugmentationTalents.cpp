@@ -53,6 +53,8 @@ public:
     void OnLoadSpellCustomAttr(SpellInfo* spellInfo) override
     {
         NormalizeAugmentor(spellInfo);
+        if (IsTinkerSpell(spellInfo, SPELL_CYBERNETIC_SHIELD))
+            spellInfo->AscensionInheritsPowerScaling = true;
     }
 };
 

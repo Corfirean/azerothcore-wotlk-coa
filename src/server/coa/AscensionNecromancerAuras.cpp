@@ -168,24 +168,20 @@ class aura_ascension_necromancer_lifecycle : public AuraScript
         if (Named(GetSpellInfo(), 562210))
         {
             PreventDefaultAction();
-            if (effect->GetEffIndex() != 1 || GetTarget() != player)
+            Unit* minion = GetTarget();
+            if (effect->GetEffIndex() != 1 || minion == player)
                 return;
-            uint32 drained = 0;
-            for (Creature* minion : Minions(player, true))
-                if (player->IsWithinDistInMap(minion, 40.0f))
-                {
-                    uint32 take = std::min<uint32>(std::max(0, Amount(id, 1, player)), minion->GetPower(POWER_MANA));
-                    minion->ModifyPower(POWER_MANA, -int32(take));
-                    drained += take;
-                }
-            player->EnergizeBySpell(player, id, drained / 2, POWER_RUNIC_POWER);
+            uint32 take = std::min<uint32>(std::max(0, Amount(id, 1, player)), minion->GetPower(POWER_MANA));
+            minion->ModifyPower(POWER_MANA, -int32(take));
+            player->EnergizeBySpell(player, id, take / 2, POWER_RUNIC_POWER);
         }
         if (Named(GetSpellInfo(), 500217) && effect->GetEffIndex() == 1)
             PreventDefaultAction();
         if (id == 561138 && effect->GetEffIndex() == 0)
         {
             PreventDefaultAction();
-            Summon(player, 561316, player->GetVictim(), player->GetPosition());
+            Unit* victim = player->GetVictim();
+            Summon(player, 561316, victim && player->IsInCombatWith(victim) ? victim : nullptr, player->GetPosition());
             player->EnergizeBySpell(player, id, 300, POWER_RUNIC_POWER);
         }
         if (id == 704676 && player->HasAura(500981))
@@ -264,6 +260,14 @@ class aura_ascension_necromancer_lifecycle : public AuraScript
                     minion->RemoveAurasDueToSpell(id, player->GetGUID());
         }
     }
+    bool RunicHarvestTarget(Unit* target)
+    {
+        Player* player = Owner(GetCaster());
+        if (!player || target == player)
+            return player != nullptr;
+        std::vector<Creature*> raised = Minions(player, true);
+        return std::find(raised.begin(), raised.end(), target) != raised.end();
+    }
     void Dispel(DispelInfo*)
     {
         if (Player* player = Owner(GetCaster()))
@@ -284,6 +288,8 @@ class aura_ascension_necromancer_lifecycle : public AuraScript
                                                 SPELL_AURA_ANY, AURA_EFFECT_HANDLE_REAL);
         if (Named(sSpellMgr->GetSpellInfo(m_scriptSpellId), 801945))
             AfterDispel += AuraDispelFn(aura_ascension_necromancer_lifecycle::Dispel);
+        if (Named(sSpellMgr->GetSpellInfo(m_scriptSpellId), 562210))
+            DoCheckAreaTarget += AuraCheckAreaTargetFn(aura_ascension_necromancer_lifecycle::RunicHarvestTarget);
     }
 };
 }

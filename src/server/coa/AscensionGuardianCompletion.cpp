@@ -275,8 +275,12 @@ void AscensionGuardian::ApplyContracts(SpellInfo* info)
         info->ProcFlags = 0;
     if (id == 500673)
         info->Stances = 0;
+    if (id == 803963)
+        info->AttributesEx |= SPELL_ATTR1_IMMUNITY_PURGES_EFFECT;
     if (id == 524610 && info->Effects[EFFECT_1].TriggerSpell == 524609)
         info->Effects[EFFECT_1].Effect = 0;
+    if (id == 524610)
+        info->AttributesEx3 |= SPELL_ATTR3_DOT_STACKING_RULE;
     if (id == 524608)
     {
         info->Effects[EFFECT_0].DieSides = 1;
@@ -329,9 +333,6 @@ void AscensionGuardian::ApplyContracts(SpellInfo* info)
                 effect.TargetB = SpellImplicitTargetInfo();
             }
     }
-    if (id == 570759)
-        for (auto& effect : info->Effects)
-            effect.TargetA = SpellImplicitTargetInfo(TARGET_UNIT_TARGET_ALLY);
 }
 
 void AddAscensionGuardianCompletionScripts()

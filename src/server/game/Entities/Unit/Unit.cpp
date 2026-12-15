@@ -18,6 +18,7 @@
 #include "Unit.h"
 #include "AscensionSpellCopy.h"
 #include "AscensionIncarnationDisplay.h"
+#include "DungeonSpellReach.h"
 #include <string_view>
 #include "AbstractFollower.h"
 #include "AreaDefines.h"
@@ -1085,8 +1086,9 @@ bool Unit::GetRandomContactPoint(Unit const* obj, float& x, float& y, float& z, 
 
 Unit* Unit::getAttackerForHelper() const
 {
-    if (GetVictim() != nullptr)
-        return GetVictim();
+    if (Unit* victim = GetVictim())
+        if (!IsPlayer() || IsInCombatWith(victim))
+            return victim;
 
     if (!IsEngaged())
         return nullptr;
@@ -1201,9 +1203,12 @@ uint32 Unit::DealDamage(Unit* attacker, Unit* victim, uint32 damage, CleanDamage
                         Spell const* damageSpell /*= nullptr*/,
                         std::optional<uint32>* scriptHealthLeechDamage)
 {
+    uint32 const preHookDamage = damage;
     std::optional<uint32> resolvedScriptHealthLeechDamage;
     damage = sScriptMgr->DealDamage(attacker, victim, damage, damagetype,
                                     scriptHealthLeechDamage ? &resolvedScriptHealthLeechDamage : nullptr);
+    bool const zeroedByPoolScaling =
+        preHookDamage > 0 && damage == 0 && resolvedScriptHealthLeechDamage.has_value();
     // Xinef: initialize damage done for rage calculations
     // Xinef: its rare to modify damage in hooks, however training dummy's sets damage to 0
     uint32 rage_damage = damage + ((cleanDamage != nullptr) ? cleanDamage->absorbed_damage : 0);
@@ -1350,6 +1355,8 @@ uint32 Unit::DealDamage(Unit* attacker, Unit* victim, uint32 damage, CleanDamage
 
     if (!damage)
     {
+        if (scriptHealthLeechDamage && zeroedByPoolScaling)
+            *scriptHealthLeechDamage = *resolvedScriptHealthLeechDamage;
         // Rage from absorbed damage. Only the victim is paid here: rage_damage above already carries
         // the absorbed amount, so a fully absorbed weapon swing has just been rewarded to the attacker
         // by the melee branch - with its weapon-speed factor - and paying again here doubled it. That
@@ -1456,11 +1463,17 @@ uint32 Unit::DealDamage(Unit* attacker, Unit* victim, uint32 damage, CleanDamage
     if (victim->CanSparringWith(attacker))
     {
         if (damage >= victim->GetHealth())
+        {
             damage = 0;
+            resolvedScriptHealthLeechDamage.reset();
+        }
 
         uint32 sparringHealth = victim->GetHealth() * (victim->ToCreature()->GetSparringPct() / 100);
         if (victim->GetHealth() - damage <= sparringHealth)
+        {
             damage = 0;
+            resolvedScriptHealthLeechDamage.reset();
+        }
     }
 
     if (health <= damage)
@@ -1578,7 +1591,7 @@ uint32 Unit::DealDamage(Unit* attacker, Unit* victim, uint32 damage, CleanDamage
     LOG_DEBUG("entities.unit", "DealDamageEnd returned {} damage", damage);
 
     if (scriptHealthLeechDamage)
-        *scriptHealthLeechDamage = resolvedScriptHealthLeechDamage.value_or(damage);
+        *scriptHealthLeechDamage = resolvedScriptHealthLeechDamage.value_or(std::min(damage, health));
 
     return damage;
 }
@@ -2480,6 +2493,11 @@ void Unit::DealDamageShieldDamage(Unit* victim)
         data << uint32(i_spellProto->GetSchoolMask());
         victim->SendMessageToSet(&data, true);
 
+        if (Map* map = FindMap(); map && map->IsCombatLoggingEnabled())
+            sScriptMgr->OnCombatLogDamage(map, victim, victim->GetGUID(), this, i_spellProto->Id,
+                i_spellProto->GetSchoolMask(), CombatLogDamageKind::Shield, damage, overkill > 0 ? overkill : 0, absorb,
+                dmgInfo.GetResist(), 0, false);
+
         Unit::DealDamage(victim, this, damage, 0, SPELL_DIRECT_DAMAGE, i_spellProto->GetSchoolMask(), i_spellProto, true);
     }
 }
@@ -2724,6 +2742,20 @@ float Unit::GetEffectiveResistChance(Unit const* owner, SpellSchoolMask schoolMa
     return std::min(victimResistance / (victimResistance + resistanceConstant), 0.75f);
 }
 
+static void NotifyCombatLogAbsorb(Unit const* victim, ObjectGuid casterGuid, uint32 absorbSpellId,
+    Unit const* attacker, SpellInfo const* spellInfo, uint32 absorbAfter, uint32 absorbBefore)
+{
+    if (absorbAfter <= absorbBefore)
+        return;
+    if (Map* map = victim->FindMap(); map && map->IsCombatLoggingEnabled())
+    {
+        Unit const* caster = !casterGuid ? nullptr
+            : (victim->GetGUID() == casterGuid ? victim : ObjectAccessor::GetUnit(*victim, casterGuid));
+        sScriptMgr->OnCombatLogAbsorb(map, caster, casterGuid, victim, absorbSpellId, absorbAfter - absorbBefore,
+            attacker, attacker ? attacker->GetGUID() : ObjectGuid::Empty, spellInfo ? spellInfo->Id : 0);
+    }
+}
+
 void Unit::CalcAbsorbResist(DamageInfo& dmgInfo, bool Splited)
 {
     Unit* victim = dmgInfo.GetVictim();
@@ -2742,7 +2774,10 @@ void Unit::CalcAbsorbResist(DamageInfo& dmgInfo, bool Splited)
     // Ignore spells that cant be resisted
     // Xinef: holy resistance exists for npcs
     bool const linearResistance = UsesLinearMonsterResistance(victim, schoolMask);
-    if (!(schoolMask & SPELL_SCHOOL_MASK_NORMAL) && (!(schoolMask & SPELL_SCHOOL_MASK_HOLY) || victim->IsCreature()) && (!spellInfo || ((linearResistance || !spellInfo->HasAttribute(SPELL_ATTR0_CU_BINARY_SPELL)) && !spellInfo->HasAttribute(SPELL_ATTR4_NO_CAST_LOG))))
+    if (!(schoolMask & SPELL_SCHOOL_MASK_NORMAL) && (!(schoolMask & SPELL_SCHOOL_MASK_HOLY) || victim->IsCreature()) &&
+        (!spellInfo || ((linearResistance || !spellInfo->HasAttribute(SPELL_ATTR0_CU_BINARY_SPELL)) &&
+                        !spellInfo->HasAttribute(SPELL_ATTR4_NO_CAST_LOG) &&
+                        !spellInfo->HasAttribute(SPELL_ATTR5_NO_PARTIAL_RESISTS))))
     {
         float averageResist = Unit::GetEffectiveResistChance(attacker, schoolMask, victim);
         float damageResisted = 0.0f;
@@ -2856,6 +2891,9 @@ void Unit::CalcAbsorbResist(DamageInfo& dmgInfo, bool Splited)
             currentAbsorb = 0;
 
         uint32 tempAbsorb = uint32(currentAbsorb);
+        uint32 const absorbBefore = dmgInfo.GetAbsorb();
+        ObjectGuid const absorbCasterGuid = absorbAurEff->GetCasterGUID();
+        uint32 const absorbSpellId = absorbAurEff->GetId();
 
         bool defaultPrevented = false;
 
@@ -2863,7 +2901,11 @@ void Unit::CalcAbsorbResist(DamageInfo& dmgInfo, bool Splited)
         currentAbsorb = tempAbsorb;
 
         if (defaultPrevented)
+        {
+            NotifyCombatLogAbsorb(victim, absorbCasterGuid, absorbSpellId, attacker, spellInfo,
+                dmgInfo.GetAbsorb(), absorbBefore);
             continue;
+        }
 
         // absorb must be smaller than the damage itself
         currentAbsorb = RoundToInterval(currentAbsorb, 0, int32(dmgInfo.GetDamage()));
@@ -2872,6 +2914,8 @@ void Unit::CalcAbsorbResist(DamageInfo& dmgInfo, bool Splited)
         AddPct(currentAbsorb, -auraAbsorbMod);
 
         dmgInfo.AbsorbDamage(currentAbsorb);
+        NotifyCombatLogAbsorb(victim, absorbCasterGuid, absorbSpellId, attacker, spellInfo,
+            dmgInfo.GetAbsorb(), absorbBefore);
 
         tempAbsorb = currentAbsorb;
         absorbAurEff->GetBase()->CallScriptEffectAfterAbsorbHandlers(absorbAurEff, aurApp, dmgInfo, tempAbsorb);
@@ -2907,6 +2951,9 @@ void Unit::CalcAbsorbResist(DamageInfo& dmgInfo, bool Splited)
             currentAbsorb = 0;
 
         uint32 tempAbsorb = currentAbsorb;
+        uint32 const absorbBefore = dmgInfo.GetAbsorb();
+        ObjectGuid const absorbCasterGuid = absorbAurEff->GetCasterGUID();
+        uint32 const absorbSpellId = absorbAurEff->GetId();
 
         bool defaultPrevented = false;
 
@@ -2914,7 +2961,11 @@ void Unit::CalcAbsorbResist(DamageInfo& dmgInfo, bool Splited)
         currentAbsorb = tempAbsorb;
 
         if (defaultPrevented)
+        {
+            NotifyCombatLogAbsorb(victim, absorbCasterGuid, absorbSpellId, attacker, spellInfo,
+                dmgInfo.GetAbsorb(), absorbBefore);
             continue;
+        }
 
         // absorb must be smaller than the damage itself
         currentAbsorb = RoundToInterval(currentAbsorb, 0, int32(dmgInfo.GetDamage()));
@@ -2934,6 +2985,8 @@ void Unit::CalcAbsorbResist(DamageInfo& dmgInfo, bool Splited)
         currentAbsorb = currentAbsorb ? int32(float(currentAbsorb) * (float(manaTaken) / float(manaReduction))) : 0;
 
         dmgInfo.AbsorbDamage(currentAbsorb);
+        NotifyCombatLogAbsorb(victim, absorbCasterGuid, absorbSpellId, attacker, spellInfo,
+            dmgInfo.GetAbsorb(), absorbBefore);
 
         tempAbsorb = currentAbsorb;
         absorbAurEff->GetBase()->CallScriptEffectAfterManaShieldHandlers(absorbAurEff, aurApp, dmgInfo, tempAbsorb);
@@ -3267,6 +3320,20 @@ void Unit::AttackerStateUpdate(Unit* victim, WeaponAttackType attType /*= BASE_A
             LOG_DEBUG("entities.unit", "AttackerStateUpdate: (NPC) {} attacked {} for {} dmg, absorbed {}, blocked {}, resisted {}.",
                                  GetGUID().ToString(), victim->GetGUID().ToString(), dmgInfo.GetDamage(), dmgInfo.GetAbsorb(), dmgInfo.GetBlock(), dmgInfo.GetResist());
 
+        // Let controlled units know we actually executed a melee swing.
+        // Spells (including auto-shot and next-melee spells) notify in Spell::_cast.
+        if (IsPlayer() && IsAlive() && victim->IsAlive() && !m_Controlled.empty())
+        {
+            ControlSet controlled = m_Controlled;
+            for (Unit* pet : controlled)
+            {
+                if (!victim->IsAlive())
+                    break;
+                if (m_Controlled.find(pet) != m_Controlled.end() && pet->IsAlive() && pet->IsCreature())
+                    if (CreatureAI* controlledAI = pet->ToCreature()->AI())
+                        controlledAI->OwnerAttacked(victim);
+            }
+        }
     }
 }
 
@@ -3480,6 +3547,8 @@ MeleeHitOutcome Unit::RollMeleeOutcomeAgainst(Unit const* victim, WeaponAttackTy
 
         // Modify dodge chance by attacker SPELL_AURA_MOD_COMBAT_RESULT_CHANCE
         dodge_chance += GetTotalAuraModifierByMiscValue(SPELL_AURA_MOD_COMBAT_RESULT_CHANCE, VICTIMSTATE_DODGE) * 100;
+        if (victim->IsPlayer() && HasAura(ResilientConstitution::Aura))
+            dodge_chance -= ResilientConstitution::MeleeAvoidanceReductionPct * 100;
         dodge_chance = int32 (float (dodge_chance) * GetTotalAuraMultiplier(SPELL_AURA_MOD_ENEMY_DODGE));
 
         tmp = dodge_chance;
@@ -3513,6 +3582,9 @@ MeleeHitOutcome Unit::RollMeleeOutcomeAgainst(Unit const* victim, WeaponAttackTy
             parry_chance -= int32(ToPlayer()->GetExpertiseDodgeOrParryReduction(attType) * 100);
         else
             parry_chance -= GetTotalAuraModifier(SPELL_AURA_MOD_EXPERTISE) * 25;
+
+        if (victim->IsPlayer() && HasAura(ResilientConstitution::Aura))
+            parry_chance -= ResilientConstitution::MeleeAvoidanceReductionPct * 100;
 
         if (victim->IsPlayer() || !(victim->ToCreature()->HasFlagsExtra(CREATURE_FLAG_EXTRA_NO_PARRY)))
         {
@@ -3989,6 +4061,8 @@ SpellMissInfo Unit::MeleeSpellHitResult(Unit* victim, SpellInfo const* spellInfo
             int32(victim->GetUnitDodgeChance() * 100.0f) - skillDiff * 4;
         // Reduce enemy dodge chance by SPELL_AURA_MOD_COMBAT_RESULT_CHANCE
         dodgeChance += GetTotalAuraModifierByMiscValue(SPELL_AURA_MOD_COMBAT_RESULT_CHANCE, VICTIMSTATE_DODGE) * 100;
+        if (victim->IsPlayer() && HasAura(ResilientConstitution::Aura))
+            dodgeChance -= ResilientConstitution::MeleeAvoidanceReductionPct * 100;
         dodgeChance = int32(float(dodgeChance) * GetTotalAuraMultiplier(SPELL_AURA_MOD_ENEMY_DODGE));
         // Reduce dodge chance by attacker expertise rating
         if (IsPlayer())
@@ -4018,6 +4092,9 @@ SpellMissInfo Unit::MeleeSpellHitResult(Unit* victim, SpellInfo const* spellInfo
             parryChance -= int32(ToPlayer()->GetExpertiseDodgeOrParryReduction(attType) * 100.0f);
         else
             parryChance -= GetTotalAuraModifier(SPELL_AURA_MOD_EXPERTISE) * 25;
+
+        if (victim->IsPlayer() && HasAura(ResilientConstitution::Aura))
+            parryChance -= ResilientConstitution::MeleeAvoidanceReductionPct * 100;
 
         // xinef: cant parry while casting or while stunned
         if (parryChance < 0 ||
@@ -4591,6 +4668,13 @@ int32 Unit::GetAscensionConditionalCombatModifier(Unit const* victim, SpellInfo 
                 (periodic && periodic->GetScriptValue(801747)))
                 return true;
         }
+        if (getClass() == CLASS_SPIRIT_MAGE && !creature && condition == AURA_STATE_FROZEN && spellInfo)
+        {
+            Spell const* cast = ToPlayer()->m_spellModTakingSpell;
+            if ((cast && cast->GetSpellInfo() == spellInfo && cast->GetScriptValue(712464)) ||
+                victim->HasAuraState(AURA_STATE_FROZEN, spellInfo, this))
+                return true;
+        }
         // Reviewed disease selector: a disease of the caster's own family on the victim. The Necromancer's
         // Fiend contract and the Bloodmage's Blood Plague both express "against Diseased targets" as 31.
         if (!creature && condition == 31 &&
@@ -5152,7 +5236,7 @@ bool Unit::CanCastSpellWhileMoving(SpellInfo const* info) const
     if (IsPlayer() && info->SpellFamilyName == SPELLFAMILY_MAGE && (info->SpellFamilyFlags[0] & 0x10) && HasAura(1584166))
         return true;
     if (IsPlayer() && getClass() == CLASS_STARCALLER &&
-        (info->Id == 801990 || info->Id == 802682 || (HasAura(704772) && !info->IsPositive())))
+        (info->Id == 801990 || info->Id == 802682 || ((HasAura(704772) || HasAura(707752)) && !info->IsPositive())))
         return true;
     if (IsPlayer() && getClass() == CLASS_DEMON_HUNTER && info->Id == 800206)
         return true;
@@ -5160,7 +5244,7 @@ bool Unit::CanCastSpellWhileMoving(SpellInfo const* info) const
         ((info->SpellFamilyFlags[1] & 4) || (info->SpellFamilyFlags[0] & 33554432)))
         return true;
     if (info->SpellFamilyName == 21 && info->IsChanneled() &&
-        ((info->SpellFamilyFlags[0] & 2) || info->Id == 807364))
+        ((info->SpellFamilyFlags[0] & 2) || info->Id == 807364 || info->Id == 805751))
         return true;
     if (IsPlayer() && getClass() == CLASS_TINKER && info->SpellFamilyName == 34 &&
         (info->Id == 500213 || info->Id == 504594 ||
@@ -7794,6 +7878,16 @@ void Unit::SendSpellNonMeleeDamageLog(SpellNonMeleeDamage* log)
     //    data << float(log->CrushChance);
     //}
     SendMessageToSet(&data, true);
+
+    if (Map* map = FindMap(); map && map->IsCombatLoggingEnabled())
+    {
+        Unit const* combatLogSource = log->reflectionSource ? log->reflectionSource : log->attacker;
+        sScriptMgr->OnCombatLogDamage(map, combatLogSource,
+            combatLogSource ? combatLogSource->GetGUID() : ObjectGuid::Empty, log->target,
+            log->spellInfo->Id, log->schoolMask, CombatLogDamageKind::Spell, damage,
+            overkill > 0 ? overkill : 0, log->absorb, log->resist, log->blocked,
+            (log->HitInfo & SPELL_HIT_TYPE_CRIT) != 0);
+    }
 }
 
 void Unit::SendSpellNonMeleeDamageLog(Unit* target, SpellInfo const* spellInfo, uint32 Damage, SpellSchoolMask damageSchoolMask, uint32 AbsorbedDamage, uint32 Resist, bool PhysicalDamage, uint32 Blocked, bool CriticalHit /*= false*/, bool Split /*= false*/)
@@ -7879,6 +7973,11 @@ void Unit::SendPeriodicAuraLog(SpellPeriodicAuraLogInfo* pInfo)
                 data << uint32(absorb);                         // absorb
                 data << uint32(pInfo->resist);                  // resist
                 data << uint8(pInfo->critical);                 // new 3.1.2 critical tick
+
+                if (Map* map = FindMap(); map && map->IsCombatLoggingEnabled())
+                    sScriptMgr->OnCombatLogDamage(map, aura->GetCaster(), aura->GetCasterGUID(), this, aura->GetId(),
+                        aura->GetSpellInfo()->GetSchoolMask(), CombatLogDamageKind::Periodic, damage, pInfo->overDamage,
+                        pInfo->absorb, pInfo->resist, 0, pInfo->critical);
             }
             break;
         case SPELL_AURA_PERIODIC_HEAL:
@@ -7887,11 +7986,17 @@ void Unit::SendPeriodicAuraLog(SpellPeriodicAuraLogInfo* pInfo)
             data << uint32(pInfo->overDamage);              // overheal
             data << uint32(pInfo->absorb);                  // absorb
             data << uint8(pInfo->critical);                 // new 3.1.2 critical tick
+            if (Map* map = FindMap(); map && map->IsCombatLoggingEnabled())
+                sScriptMgr->OnCombatLogHeal(map, aura->GetCaster(), aura->GetCasterGUID(), this, aura->GetId(), true,
+                    pInfo->damage, pInfo->overDamage, pInfo->absorb, pInfo->critical);
             break;
         case SPELL_AURA_OBS_MOD_POWER:
         case SPELL_AURA_PERIODIC_ENERGIZE:
             data << uint32(aura->GetMiscValue());           // power type
             data << uint32(pInfo->damage);                  // damage
+            if (Map* map = FindMap(); map && map->IsCombatLoggingEnabled())
+                sScriptMgr->OnCombatLogEnergize(map, aura->GetCaster(), aura->GetCasterGUID(), this, aura->GetId(),
+                    uint8(aura->GetMiscValue()), pInfo->damage);
             break;
         case SPELL_AURA_PERIODIC_MANA_LEECH:
             data << uint32(aura->GetMiscValue());           // power type
@@ -7918,6 +8023,9 @@ void Unit::SendSpellMiss(Unit* target, uint32 spellID, SpellMissInfo missInfo)
     data << uint8(missInfo);
     // end loop
     SendMessageToSet(&data, true);
+
+    if (Map* map = FindMap(); map && map->IsCombatLoggingEnabled())
+        sScriptMgr->OnCombatLogMiss(map, this, target, spellID, true, uint8(missInfo), 0);
 }
 
 void Unit::SendSpellDamageResist(Unit* target, uint32 spellId)
@@ -7938,6 +8046,41 @@ void Unit::SendSpellDamageImmune(Unit* target, uint32 spellId)
     data << uint32(spellId);
     data << uint8(0); // bool - log format: 0-default, 1-debug
     SendMessageToSet(&data, true);
+
+    if (Map* map = FindMap(); map && map->IsCombatLoggingEnabled())
+        sScriptMgr->OnCombatLogMiss(map, this, target, spellId, true, SPELL_MISS_IMMUNE, 0);
+}
+
+static SpellMissInfo CombatLogSwingMissInfo(CalcDamageInfo const& damageInfo, uint32 damage)
+{
+    if (damageInfo.HitInfo & HITINFO_MISS)
+        return damageInfo.TargetState == VICTIMSTATE_EVADES ? SPELL_MISS_EVADE : SPELL_MISS_MISS;
+
+    switch (damageInfo.TargetState)
+    {
+        case VICTIMSTATE_DODGE:
+            return SPELL_MISS_DODGE;
+        case VICTIMSTATE_PARRY:
+            return SPELL_MISS_PARRY;
+        case VICTIMSTATE_BLOCKS:
+            return SPELL_MISS_BLOCK;
+        case VICTIMSTATE_EVADES:
+            return SPELL_MISS_EVADE;
+        case VICTIMSTATE_IS_IMMUNE:
+            return SPELL_MISS_IMMUNE;
+        case VICTIMSTATE_DEFLECTS:
+            return SPELL_MISS_DEFLECT;
+        default:
+            break;
+    }
+
+    if (damage)
+        return SPELL_MISS_NONE;
+    if (damageInfo.HitInfo & HITINFO_FULL_ABSORB)
+        return SPELL_MISS_ABSORB;
+    if (damageInfo.HitInfo & HITINFO_FULL_RESIST)
+        return SPELL_MISS_RESIST;
+    return SPELL_MISS_NONE;
 }
 
 void Unit::SendAttackStateUpdate(CalcDamageInfo* damageInfo)
@@ -8026,6 +8169,22 @@ void Unit::SendAttackStateUpdate(CalcDamageInfo* damageInfo)
     }
 
     SendMessageToSet(&data, true);
+
+    if (Map* map = FindMap(); map && map->IsCombatLoggingEnabled())
+    {
+        uint32 const damage = tmpDamage[0] + tmpDamage[1];
+        uint32 const absorbed = damageInfo->damages[0].absorb + damageInfo->damages[1].absorb;
+        if (SpellMissInfo const missInfo = CombatLogSwingMissInfo(*damageInfo, damage))
+            sScriptMgr->OnCombatLogMiss(map, damageInfo->attacker, damageInfo->target, 0, false, uint8(missInfo),
+                missInfo == SPELL_MISS_ABSORB ? absorbed : 0);
+        else
+            sScriptMgr->OnCombatLogDamage(map, damageInfo->attacker,
+                damageInfo->attacker ? damageInfo->attacker->GetGUID() : ObjectGuid::Empty, damageInfo->target, 0,
+                damageInfo->damages[0].damageSchoolMask | (count > 1 ? damageInfo->damages[1].damageSchoolMask : 0),
+                CombatLogDamageKind::Swing, damage, overkill < 0 ? 0 : overkill, absorbed,
+                damageInfo->damages[0].resist + damageInfo->damages[1].resist, damageInfo->blocked_amount,
+                (damageInfo->HitInfo & HITINFO_CRITICALHIT) != 0);
+    }
 }
 
 void Unit::SendAttackStateUpdate(uint32 HitInfo, Unit* target, uint8 /*SwingType*/, SpellSchoolMask damageSchoolMask, uint32 Damage, uint32 AbsorbDamage, uint32 Resist, VictimState TargetState, uint32 BlockedAmount)
@@ -8497,16 +8656,6 @@ bool Unit::Attack(Unit* victim, bool meleeAttack)
 
     if (meleeAttack)
         SendMeleeAttackStart(victim);
-
-    // Let the pet know we've started attacking someting. Handles melee attacks only
-    // Spells such as auto-shot and others handled in WorldSession::HandleCastSpellOpcode
-    if (IsPlayer())
-    {
-        for (Unit* controlled : m_Controlled)
-            if (Creature* cControlled = controlled->ToCreature())
-                if (CreatureAI* controlledAI = cControlled->AI())
-                    controlledAI->OwnerAttacked(victim);
-    }
 
     return true;
 }
@@ -9442,6 +9591,10 @@ void Unit::SendHealSpellLog(HealInfo const& healInfo, bool critical)
     data << uint8(critical ? 1 : 0);
     data << uint8(0); // unused
     SendMessageToSet(&data, true);
+
+    if (Map* map = FindMap(); map && map->IsCombatLoggingEnabled())
+        sScriptMgr->OnCombatLogHeal(map, this, GetGUID(), healInfo.GetTarget(), healInfo.GetSpellInfo()->Id, false,
+            healInfo.GetHeal(), overheal, healInfo.GetAbsorb(), critical);
 }
 
 int32 Unit::HealBySpell(HealInfo& healInfo, bool critical)
@@ -9471,6 +9624,9 @@ void Unit::SendEnergizeSpellLog(Unit* victim, uint32 spellID, uint32 damage, Pow
     data << uint32(powerType);
     data << uint32(damage);
     SendMessageToSet(&data, true);
+
+    if (Map* map = FindMap(); map && map->IsCombatLoggingEnabled())
+        sScriptMgr->OnCombatLogEnergize(map, this, GetGUID(), victim, spellID, uint8(powerType), damage);
 }
 
 void Unit::EnergizeBySpell(Unit* victim, uint32 spellID, uint32 damage, Powers powerType)
@@ -11192,6 +11348,9 @@ uint32 Unit::SpellHealingBonusTaken(Unit* caster, SpellInfo const* spellProto, u
         // No bonus healing for SPELL_DAMAGE_CLASS_NONE class spells by default
         if (spellProto->DmgClass == SPELL_DAMAGE_CLASS_NONE)
         {
+            if ((spellProto->HasAttribute(SPELL_ATTR6_IGNORE_HEALTH_MODIFIERS) || spellProto->HasAttribute(SPELL_ATTR0_CU_NO_POSITIVE_TAKEN_BONUS)) && TakenTotalMod > 1.0f)
+                TakenTotalMod = 1.0f;
+
             healamount = uint32(std::max((float(healamount) * TakenTotalMod), 0.0f));
             return healamount;
         }
@@ -13469,58 +13628,41 @@ void Unit::ApplyDiminishingAura(DiminishingGroup group, bool apply)
     }
 }
 
-float Unit::GetSpellMaxRangeForTarget(Unit const* target, SpellInfo const* spellInfo) const
+float Unit::GetSpellMaxRangeForTarget(Unit const* target, SpellInfo const* spellInfo,
+    SpellRangeEntry const* rangeOverride) const
 {
-    if (!spellInfo->RangeEntry)
-    {
-        return 0;
-    }
-
-    float bonus = IsPlayer() && spellInfo->DmgClass == SPELL_DAMAGE_CLASS_MELEE &&
-        spellInfo->RangeEntry->Flags == SPELL_RANGE_MELEE ?
-        ToPlayer()->GetMeleeAbilityRangeBonus() : 0.0f;
-    if (spellInfo->RangeEntry->RangeMax[1] == spellInfo->RangeEntry->RangeMax[0])
-    {
-        return spellInfo->GetMaxRange() + bonus;
-    }
-
-    if (!target)
-    {
-        return spellInfo->GetMaxRange(true) + bonus;
-    }
-
-    return spellInfo->GetMaxRange(!IsHostileTo(target)) + bonus;
-}
-
-float Unit::GetSpellMinRangeForTarget(Unit const* target, SpellInfo const* spellInfo) const
-{
-    if (!spellInfo->RangeEntry)
-    {
-        return 0;
-    }
-
-    float minRange = 0.0f;
-    if (spellInfo->RangeEntry->RangeMin[1] == spellInfo->RangeEntry->RangeMin[0])
-    {
-        minRange = spellInfo->GetMinRange();
-    }
-    else
-    {
-        minRange = spellInfo->GetMinRange(!IsHostileTo(target));
-    }
-
-    if (IgnoresSpellMinRange(spellInfo))
+    SpellRangeEntry const* range = rangeOverride ? rangeOverride : spellInfo->RangeEntry;
+    if (!range)
         return 0.0f;
 
-    return minRange;
+    float bonus = IsPlayer() && spellInfo->DmgClass == SPELL_DAMAGE_CLASS_MELEE && range->Flags == SPELL_RANGE_MELEE ?
+        ToPlayer()->GetMeleeAbilityRangeBonus() : 0.0f;
+    if (range->RangeMax[0] == range->RangeMax[1])
+        return range->RangeMax[0] + bonus;
+
+    return range->RangeMax[DungeonSpellReach::RangeSlot(this, target)] + bonus;
 }
 
-bool Unit::IgnoresSpellMinRange(SpellInfo const* spellInfo) const
+float Unit::GetSpellMinRangeForTarget(Unit const* target, SpellInfo const* spellInfo,
+    SpellRangeEntry const* rangeOverride) const
+{
+    SpellRangeEntry const* range = rangeOverride ? rangeOverride : spellInfo->RangeEntry;
+    if (!range || IgnoresSpellMinRange(spellInfo, rangeOverride))
+        return 0.0f;
+
+    if (range->RangeMin[0] == range->RangeMin[1])
+        return range->RangeMin[0];
+
+    return range->RangeMin[DungeonSpellReach::RangeSlot(this, target)];
+}
+
+bool Unit::IgnoresSpellMinRange(SpellInfo const* spellInfo, SpellRangeEntry const* rangeOverride) const
 {
     if (!spellInfo)
         return false;
 
-    bool const shotRange = spellInfo->RangeEntry && spellInfo->RangeEntry->Flags == SPELL_RANGE_RANGED;
+    SpellRangeEntry const* range = rangeOverride ? rangeOverride : spellInfo->RangeEntry;
+    bool const shotRange = range && range->Flags == SPELL_RANGE_RANGED;
     for (AuraEffect const* auraEffect : GetAuraEffectsByType(SPELL_AURA_ASCENSION_IGNORE_MIN_RANGE))
     {
         switch (auraEffect->GetMiscValue())
@@ -15948,6 +16090,9 @@ void Unit::Kill(Unit* killer, Unit* victim, bool durabilityLoss, WeaponAttackTyp
         victim->setDeathState(DeathState::JustDied);
     }
 
+    if (Map* map = victim->FindMap(); map && map->IsCombatLoggingEnabled())
+        sScriptMgr->OnCombatLogDeath(map, victim, killer);
+
     // Inform pets (if any) when player kills target)
     // MUST come after victim->setDeathState(DeathState::JustDied); or pet next target
     // selection will get stuck on same target and break pet react state
@@ -16072,7 +16217,7 @@ void Unit::Kill(Unit* killer, Unit* victim, bool durabilityLoss, WeaponAttackTyp
         }
 
     if (player && victim->IsPlayer() && player->GetUInt32Value(PLAYER_FIELD_LIFETIME_HONORABLE_KILLS) > killerHonorableKills)
-        sScriptMgr->OnPlayerHonorableKillingBlow(player, victim->ToPlayer());
+        sScriptMgr->OnPlayerHonorableKillingBlow(player, victim->ToPlayer(), killer == player);
 
     // achievement stuff
     if (killer && victim->IsPlayer())
@@ -17110,6 +17255,11 @@ float Unit::MeleeSpellMissChance(Unit const* victim, WeaponAttackType attType, i
 
     if (attType == RANGED_ATTACK && victim->HasAura(806295))
         return 100.0f;
+
+    if (attType == RANGED_ATTACK)
+        if (AuraEffect const* stormBarrier = victim->GetAuraEffect(560032, EFFECT_1))
+            if (stormBarrier->GetAmount() <= -100)
+                return 100.0f;
 
     //calculate miss chance
     float missChance = victim->GetUnitMissChance(attType);

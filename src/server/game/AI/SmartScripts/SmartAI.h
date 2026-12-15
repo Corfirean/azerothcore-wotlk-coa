@@ -25,6 +25,8 @@
 #include "SmartScriptMgr.h"
 #include "Spell.h"
 #include "Unit.h"
+#include <unordered_set>
+#include <vector>
 
 enum SmartEscortState
 {
@@ -198,6 +200,7 @@ public:
     //void sQuestComplete(Player* player, Quest const* quest);
     void sQuestReward(Player* player, Quest const* quest, uint32 opt) override;
     void sOnGameEvent(bool start, uint16 eventId) override;
+    bool HasGameEventHooks() const override { return mScript.HasGameEventHooks(); }
 
     uint32 mEscortQuestID;
 
@@ -226,6 +229,13 @@ public:
     void DistancingEnded() override;
 
     bool IsMainSpellPrevented(SpellInfo const* spellInfo) const;
+    bool MeleesThroughSchoolLockout() const;
+    bool ScriptControlsCombatMovement() const;
+    static bool EventsControlCombatMovement(SmartAIEventList const& events, std::unordered_set<uint32>& visitedLists);
+    static bool CalledTimedActionLists(SmartScriptHolder const& event, std::vector<uint32>& lists);
+    static bool ControlsCombatMovement(uint32 actionType);
+    static constexpr bool SchoolLockoutMeleeIncludesElites = true;
+    static constexpr uint32 MaxScannedTimedActionListRange = 64;
 
     void OnSpellFailed(SpellInfo const* spell) override;
 
@@ -311,6 +321,7 @@ public:
     uint32 GetData(uint32 id) const override;
     void SetScript9(SmartScriptHolder& e, uint32 entry, WorldObject* invoker);
     void OnGameEvent(bool start, uint16 eventId) override;
+    bool HasGameEventHooks() const override { return mScript.HasGameEventHooks(); }
     void OnStateChanged(uint32 state, Unit* unit) override;
     void EventInform(uint32 eventId) override;
     void SpellHit(Unit* unit, SpellInfo const* spellInfo) override;

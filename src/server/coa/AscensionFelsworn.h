@@ -18,13 +18,17 @@ enum FelswornSpells : uint32
     BloodOfMannoroth = 802075,
     BurningCommander = 92089,
     MannorothFelfury = 801043,
+    PhysicalStagger = 887201,
     Unphased = 803645
 };
 enum FelswornEventId : uint16
 {
     RefreshEvent = 1,
-    StaggerTick = 2
+    StaggerTick = 2,
+    DancingBladesCooldown = 3
 };
+
+constexpr uint32 DancingBladesCooldownMs = 250;
 
 struct Debt
 {
@@ -44,6 +48,8 @@ struct FelswornState
     uint32 carveSteps = 0;
     uint32 spenderCrit = 0;
     uint32 resolvePct = 0;
+    uint32 dancingBladesSpellId = 0;
+    uint8 dancingBladesBurstCount = 0;
     bool event = false;
     bool assaultRoll = false;
     bool refreshing = false;
@@ -56,6 +62,8 @@ bool Spender(SpellInfo const* info);
 bool SpenderImpact(SpellInfo const* info);
 bool ResistDebuff(Player* player, Unit* caster, Spell const* spell);
 void SettleDebt(Player* player);
+void ShowStagger(Player* player);
+void PayStagger(Player* player, uint64 amount);
 bool Direct(SpellInfo const* info);
 bool Derived(SpellInfo const* info);
 bool Bane(SpellInfo const* info);

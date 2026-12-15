@@ -41,6 +41,7 @@ enum PlayerHook
     PLAYERHOOK_ON_PLAYER_COMPLETE_QUEST,
     PLAYERHOOK_ON_PVP_KILL,
     PLAYERHOOK_ON_PLAYER_PVP_FLAG_CHANGE,
+    PLAYERHOOK_CAN_BE_PVP_FLAGGED,
     PLAYERHOOK_ON_CREATURE_KILL,
     PLAYERHOOK_ON_CREATURE_KILLED_BY_PET,
     PLAYERHOOK_ON_PLAYER_KILLED_BY_CREATURE,
@@ -289,6 +290,7 @@ enum PlayerHook
     PLAYERHOOK_ON_AFTER_TAKE_MAIL_MONEY,
     PLAYERHOOK_ON_AFTER_TRADE_ITEM,
     PLAYERHOOK_ON_AFTER_TRADE_MONEY,
+    PLAYERHOOK_ON_OPEN_WATER_FISHING_CATCH,
     PLAYERHOOK_END
 };
 
@@ -357,6 +359,9 @@ public:
     // Called when a player toggles pvp
     virtual void OnPlayerPVPFlagChange(Player* /*player*/, bool /*state*/) { }
 
+    // Called before UpdatePvP newly flags a player without override
+    [[nodiscard]] virtual bool OnPlayerCanBePvPFlagged(Player* /*player*/) { return true; }
+
     // Called when a player kills a creature
     virtual void OnPlayerCreatureKill(Player* /*killer*/, Creature* /*killed*/) { }
 
@@ -421,7 +426,7 @@ public:
     virtual bool OnPlayerHoldsTankOrHealerRole(Player const* /*player*/) { return false; }
 
     // Called when a player, or a unit they control, lands the killing blow on a player that counted as an honorable kill
-    virtual void OnPlayerHonorableKillingBlow(Player* /*killer*/, Player* /*victim*/) { }
+    virtual void OnPlayerHonorableKillingBlow(Player* /*killer*/, Player* /*victim*/, bool /*directPlayerKill*/) { }
 
     // Called when a player's reputation changes (before it is actually changed)
     virtual bool OnPlayerReputationChange(Player* /*player*/, uint32 /*factionID*/, int32& /*standing*/, bool /*incremental*/) { return true; }
@@ -722,6 +727,8 @@ public:
     virtual void OnPlayerUpdateCraftingSkill(Player* /*player*/, SkillLineAbilityEntry const* /*skill*/, uint32 /*current_level*/, uint32& /*gain*/) { }
 
     [[nodiscard]] virtual bool OnPlayerUpdateFishingSkill(Player* /*player*/, int32 /*skill*/, int32 /*zone_skill*/, int32 /*chance*/, int32 /*roll*/) { return true; }
+
+    virtual void OnPlayerOpenWaterFishingCatch(Player* /*player*/, GameObject* /*bobber*/, int32 /*zone_skill*/) { }
 
     [[nodiscard]] virtual bool OnPlayerCanAreaExploreAndOutdoor(Player* /*player*/) { return true; }
 

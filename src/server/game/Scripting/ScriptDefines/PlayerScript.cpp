@@ -88,6 +88,11 @@ void ScriptMgr::OnPlayerPVPFlagChange(Player* player, bool state)
     CALL_ENABLED_HOOKS(PlayerScript, PLAYERHOOK_ON_PLAYER_PVP_FLAG_CHANGE, script->OnPlayerPVPFlagChange(player, state));
 }
 
+bool ScriptMgr::OnPlayerCanBePvPFlagged(Player* player)
+{
+    CALL_ENABLED_BOOLEAN_HOOKS(PlayerScript, PLAYERHOOK_CAN_BE_PVP_FLAGGED, !script->OnPlayerCanBePvPFlagged(player));
+}
+
 void ScriptMgr::OnPlayerCreatureKill(Player* killer, Creature* killed)
 {
     CALL_ENABLED_HOOKS(PlayerScript, PLAYERHOOK_ON_CREATURE_KILL, script->OnPlayerCreatureKill(killer, killed));
@@ -183,9 +188,9 @@ bool ScriptMgr::OnPlayerHoldsTankOrHealerRole(Player const* player)
         script->OnPlayerHoldsTankOrHealerRole(player));
 }
 
-void ScriptMgr::OnPlayerHonorableKillingBlow(Player* killer, Player* victim)
+void ScriptMgr::OnPlayerHonorableKillingBlow(Player* killer, Player* victim, bool directPlayerKill)
 {
-    CALL_ENABLED_HOOKS(PlayerScript, PLAYERHOOK_ON_HONORABLE_KILLING_BLOW, script->OnPlayerHonorableKillingBlow(killer, victim));
+    CALL_ENABLED_HOOKS(PlayerScript, PLAYERHOOK_ON_HONORABLE_KILLING_BLOW, script->OnPlayerHonorableKillingBlow(killer, victim, directPlayerKill));
 }
 
 bool ScriptMgr::OnPlayerReputationChange(Player* player, uint32 factionID, int32& standing, bool incremental)
@@ -681,6 +686,11 @@ void ScriptMgr::OnPlayerUpdateCraftingSkill(Player *player, SkillLineAbilityEntr
 bool ScriptMgr::OnPlayerUpdateFishingSkill(Player* player, int32 skill, int32 zone_skill, int32 chance, int32 roll)
 {
     CALL_ENABLED_BOOLEAN_HOOKS(PlayerScript, PLAYERHOOK_ON_UPDATE_FISHING_SKILL, !script->OnPlayerUpdateFishingSkill(player, skill, zone_skill, chance, roll));
+}
+
+void ScriptMgr::OnPlayerOpenWaterFishingCatch(Player* player, GameObject* bobber, int32 zone_skill)
+{
+    CALL_ENABLED_HOOKS(PlayerScript, PLAYERHOOK_ON_OPEN_WATER_FISHING_CATCH, script->OnPlayerOpenWaterFishingCatch(player, bobber, zone_skill));
 }
 
 bool ScriptMgr::OnPlayerCanAreaExploreAndOutdoor(Player* player)

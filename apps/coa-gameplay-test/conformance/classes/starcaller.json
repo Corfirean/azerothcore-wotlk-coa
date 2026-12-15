@@ -221,7 +221,7 @@
   ],
   "excluded_extra_spells": [
     {
-      "spell": 552011,
+      "spell": 560034,
       "name": "Resilient Constitution",
       "reason": "Shared stock passive granted to every class (ClassSpells L1, LiveBaseline, trainer_spell L1 on all 21 custom classes); no SkillLineAbility row, class-neutral tooltip, no Starcaller kit listing and no Starcaller code or SQL override; Necromancer owner ruling Q-n1 covers Necromancer only; excluded as Reaper (mentor ruling M-r1-14) and the other classes did"
     }
@@ -260,6 +260,12 @@
     }
   ],
   "foreign_aura_grants": [],
+  "character_level_points": [
+    {
+      "spell": 806811,
+      "citation": "Owner ruling of 2026-12-08: the tool counts the points per level the server adds to Starsweep's own $m1 (EffectRealPointsPerLevel[0] 1.0, BaseLevel 58, 2 points at level 60)."
+    }
+  ],
   "effect_overrides": [],
   "item_armor_subclass_effects": [],
   "unmodelled_effects": [],
@@ -798,23 +804,23 @@
       "reducer_learn": true,
       "reducer_wait_ms": 500,
       "strike_spell": 41394,
-      "strike_at_ms": 1000,
+      "strike_at_ms": 700,
       "windows": [
         [
-          2440,
-          2480
+          1475,
+          1525
         ],
         [
-          2930,
-          2970
+          1950,
+          2010
         ],
         [
-          2440,
-          2480
+          1475,
+          1525
         ],
         [
-          2540,
-          2600
+          1590,
+          1645
         ]
       ],
       "expected_pct": 75,
@@ -835,23 +841,23 @@
       "reducer_learn": true,
       "reducer_wait_ms": 500,
       "strike_spell": 41394,
-      "strike_at_ms": 1000,
+      "strike_at_ms": 700,
       "windows": [
         [
-          3440,
-          3480
+          1850,
+          1900
         ],
         [
-          3930,
-          3970
+          2325,
+          2385
         ],
         [
-          2940,
-          2980
+          1475,
+          1525
         ],
         [
-          3040,
-          3100
+          1590,
+          1645
         ]
       ],
       "expected_pct": 75,
@@ -1005,9 +1011,9 @@
       "fields": {
         "spell": 804469
       },
-      "before_expected": 3500,
-      "expected": 3000,
-      "expected_gain": -500,
+      "before_expected": 1879,
+      "expected": 1503,
+      "expected_gain": -376,
       "tolerance": 1,
       "wait_ms": 500,
       "expire_ms": 500,
@@ -1028,9 +1034,9 @@
       "fields": {
         "spell": 680589
       },
-      "before_expected": 3000,
-      "expected": 2700,
-      "expected_gain": -300,
+      "before_expected": 1503,
+      "expected": 1353,
+      "expected_gain": -150,
       "tolerance": 1,
       "wait_ms": 500,
       "expire_ms": 500,
@@ -1051,9 +1057,9 @@
       "fields": {
         "spell": 803925
       },
-      "before_expected": 2500,
-      "expected": 2250,
-      "expected_gain": -250,
+      "before_expected": 1503,
+      "expected": 1353,
+      "expected_gain": -150,
       "tolerance": 1,
       "wait_ms": 500,
       "expire_ms": 500,
@@ -11612,7 +11618,7 @@
     {
       "spell": 503583,
       "kind": "metric_delta",
-      "name": "Moonlight Ripple (Celestial Aegis mana cost -10%)",
+      "name": "Moonlight Ripple (Celestial Aegis mana cost 30% -> 20% of maximum mana)",
       "variant": "aegis_cost",
       "label_suffix": "aegis_cost",
       "quote": "Reduces the mana cost of your Aegis spells by $s2%.",
@@ -11626,11 +11632,11 @@
       "cast_power": 2000,
       "disable_regeneration": true,
       "before_expected": 1231,
-      "expected": 1308,
+      "expected": 1488,
       "tolerance": 1,
       "wait_ms": 500,
       "expire_ms": 500,
-      "observe_source": "Celestial Aegis 801126 costs 30 percent of the maximum mana (StarcallerCosts 801126 30, AscensionStarcallerData.h:154, UsesMaxManaForCost, Contracts.cpp:59-66); 503583 Effect[1] is rewritten to SPELL_AURA_ADD_PCT_MODIFIER -10 on SPELLMOD_COST for the Aegis family flag 268435456 (Contracts.cpp:98-101), the tooltip's $s2 = 10 percent. Reference character maximum mana 2564 (the Trueshot drain_mana entry's read): 30 percent = 769.2 -> 769, after the modifier 692.28 -> 692. Mana set to 2000 with regeneration off before each cast of Celestial Aegis, read 500 ms later: 2000 - 769 = 1231 before the learn, 2000 - 692 = 1308 after (read 1231 and 1308 in both runs of the discovery pair)."
+      "observe_source": "Celestial Aegis 801126 reads 'Drains $807032s1% Maximum Mana': helper 807032 Effect[0] BasePoints 29 + 1 = 30 percent of the maximum mana (StarcallerCosts 801126 30, AscensionStarcallerData.h, UsesMaxManaForCost). 503583 Effect[1] is aura 107 SPELL_AURA_ADD_FLAT_MODIFIER MiscValue 3 (SPELLMOD_EFFECT1), BasePoints -11 + 1 = -10 on EffectSpellClassMask word 2 0x10000000 = SpellFamilyFlags[2] of 807032 only, so the cost becomes 30 - 10 = 20 percent (owner ruling 2026-12-09, #14166: follow the DBC; replaces the relative -10 percent reading, 27 percent). Reference character maximum mana 2564 (the Trueshot drain_mana entry's read): 30 percent = 769.2 -> 769, 20 percent = 512.8 -> 512. Mana set to 2000 with regeneration off before each cast of Celestial Aegis, read 500 ms later: 2000 - 769 = 1231 before the learn, 2000 - 512 = 1488 after (tolerance 1 covers a maximum mana of 2565 or 2566, 513)."
     },
     {
       "spell": 504694,
@@ -11900,9 +11906,8 @@
       "applied_aura": 804378,
       "cast_spell": 563725,
       "cast_target": "dummy",
-      "read_after_ms": 2800,
-      "observe_source": "Scattered Stars 804378: DurationIndex 9 = 30000 ms (SpellDuration.dbc, $804378d), StackAmount 4 ($804378u), applied to the target by Stars() through a cast of 804378 (AscensionStarcaller.cpp:209-215). Arrow of the Goddess 563725 (2000 ms cast, Speed 60, RecoveryTime 60000, reset before each cast) applies one star per enemy hit (Abilities.cpp OnSpellHitResult star roots). A real cast at the dummy 10 yd away (about 167 ms of travel after the 2000 ms cast); T4-1 (ADR 1453): read_after_ms 2800 = ranged-slot cast (2500 ms incl. +500 CalcCastTime, USES_RANGED_SLOT) + travel (10 yd at Speed 60, about 167 ms) + about 133 ms, below the bound 3000; the aura is read absent before the cast and the expiry pair is timed from it around 30000 ms.",
-      "ranged_slot_cast": true
+      "read_after_ms": 1900,
+      "observe_source": "Scattered Stars 804378: DurationIndex 9 = 30000 ms (SpellDuration.dbc, $804378d), StackAmount 4 ($804378u), applied to the target by Stars() through a cast of 804378 (AscensionStarcaller.cpp:209-215). Arrow of the Goddess 563725 (2000 ms cast, Speed 60, RecoveryTime 60000, reset before each cast) applies one star per enemy hit (Abilities.cpp OnSpellHitResult star roots). A real cast at the dummy 10 yd away (about 167 ms of travel after the 2000 ms cast); T4-1 (ADR 1453): read_after_ms 2800 = ranged-slot cast (2500 ms incl. +500 CalcCastTime, USES_RANGED_SLOT) + travel (10 yd at Speed 60, about 167 ms) + about 133 ms, below the bound 3000; the aura is read absent before the cast and the expiry pair is timed from it around 30000 ms."
     },
     {
       "kind": "metric_delta",
@@ -12026,9 +12031,8 @@
       "applied_aura": 804378,
       "cast_spell": 680589,
       "cast_target": "dummy",
-      "read_after_ms": 3450,
-      "observe_source": "Scattered Stars 804378: DurationIndex 9 = 30000 ms (SpellDuration.dbc, $804378d), StackAmount 4 ($804378u), applied to the target by Stars() through a cast of 804378 (AscensionStarcaller.cpp:209-215). Huntress Shot 680589 applies one star on its hit (Abilities.cpp:280-281). A real cast at the dummy; the aura is read absent before the cast and the expiry pair is timed from it around 30000 ms. T4-1 (ADR 1453): read_after_ms 3450 = ranged-slot cast (3000 ms incl. +500 CalcCastTime) + travel (20 yd at Speed 60, about 333 ms) + about 117 ms, below the bound 3500.",
-      "ranged_slot_cast": true
+      "read_after_ms": 2000,
+      "observe_source": "Scattered Stars 804378: DurationIndex 9 = 30000 ms (SpellDuration.dbc, $804378d), StackAmount 4 ($804378u), applied to the target by Stars() through a cast of 804378 (AscensionStarcaller.cpp:209-215). Huntress Shot 680589 applies one star on its hit (Abilities.cpp:280-281). A real cast at the dummy; the aura is read absent before the cast and the expiry pair is timed from it around 30000 ms. T4-1 (ADR 1453): read_after_ms 3450 = ranged-slot cast (3000 ms incl. +500 CalcCastTime) + travel (20 yd at Speed 60, about 333 ms) + about 117 ms, below the bound 3500."
     },
     {
       "kind": "metric_delta",
@@ -13418,9 +13422,8 @@
       "caster_auras": [
         504004
       ],
-      "read_after_ms": 2900,
-      "observe_source": "504005 DurationIndex 29 = 12000 ms ($504005d), applied to the target by a Moon Arrow hit while 504004 is on the caster (Abilities.cpp, Named 801972 with 504004: Cast(player, target, 504005)); 504004 is set on the caster as the precondition fixture; a real Moon Arrow 803925 at the dummy; the debuff is read absent before the cast and the expiry pair times it from the cast. T4-1 (ADR 1453): read_after_ms 2900 = ranged-slot cast (2500 ms incl. +500 CalcCastTime) + travel (15 yd at Speed 60, about 250 ms) + about 150 ms, below the bound 3000.",
-      "ranged_slot_cast": true
+      "read_after_ms": 1900,
+      "observe_source": "504005 DurationIndex 29 = 12000 ms ($504005d), applied to the target by a Moon Arrow hit while 504004 is on the caster (Abilities.cpp, Named 801972 with 504004: Cast(player, target, 504005)); 504004 is set on the caster as the precondition fixture; a real Moon Arrow 803925 at the dummy; the debuff is read absent before the cast and the expiry pair times it from the cast. T4-1 (ADR 1453): read_after_ms 2900 = ranged-slot cast (2500 ms incl. +500 CalcCastTime) + travel (15 yd at Speed 60, about 250 ms) + about 150 ms, below the bound 3000."
     },
     {
       "kind": "metric_delta",
@@ -13517,8 +13520,8 @@
       "cast_in_before": false,
       "before_expected": 0,
       "expected": 1,
-      "wait_ms": 9000,
-      "observe_source": "The 561122 burn of ADR 0004 (DurationIndex 32 = 6000 ms, Effect[0] aura 3 PERIODIC_DAMAGE BasePoints 119 + 1 = 120 every 1000 ms: 6 ticks, 720 in all, $561122o1 and $561122d) as the lunar_burn entry puts it on the dummy: S4 fixture (Lunar Phase 4 stacks, a real Lunar Eclipse 800386), Lo'sho Amplification 500205 learned, a star on the dummy as the precondition fixture, a real Starfire Shot 804469; 823764 removes resists. Aura 561122 on the dummy 9000 ms after the cast start (about 5.5 s old): present."
+      "wait_ms": 7400,
+      "observe_source": "The 561122 burn of ADR 0004 (DurationIndex 32 = 6000 ms, Effect[0] aura 3 PERIODIC_DAMAGE BasePoints 119 + 1 = 120 every 1000 ms: 6 ticks, 720 in all, $561122o1 and $561122d) as the lunar_burn entry puts it on the dummy: S4 fixture (Lunar Phase 4 stacks, a real Lunar Eclipse 800386), Lo'sho Amplification 500205 learned, a star on the dummy as the precondition fixture, a real Starfire Shot 804469 (1879 ms cast time + travel, no +500 ms ranged prep, live 2500 ms DBC); 823764 removes resists. Aura 561122 on the dummy 7400 ms after the cast start (~5.0 s old): present."
     },
     {
       "kind": "metric_delta",
@@ -13661,8 +13664,8 @@
       "cast_in_before": false,
       "before_expected": 0,
       "expected": 1,
-      "wait_ms": 9000,
-      "observe_source": "The 561122 burn of ADR 0004 (DurationIndex 32 = 6000 ms, Effect[0] aura 3 PERIODIC_DAMAGE BasePoints 119 + 1 = 120 every 1000 ms: 6 ticks, 720 in all, $561122o1 and $561122d) as the lunar_burn entry puts it on the dummy: S4 fixture (Lunar Phase 4 stacks, a real Lunar Eclipse 800386), Lo'sho Amplification 500205 learned, a star on the dummy as the precondition fixture, a real Starfire Shot 804469; 823764 removes resists. Aura 561122 on the dummy 9000 ms after the cast start (about 5.5 s old): present."
+      "wait_ms": 7400,
+      "observe_source": "The 561122 burn of ADR 0004 (DurationIndex 32 = 6000 ms, Effect[0] aura 3 PERIODIC_DAMAGE BasePoints 119 + 1 = 120 every 1000 ms: 6 ticks, 720 in all, $561122o1 and $561122d) as the lunar_burn entry puts it on the dummy: S4 fixture (Lunar Phase 4 stacks, a real Lunar Eclipse 800386), Lo'sho Amplification 500205 learned, a star on the dummy as the precondition fixture, a real Starfire Shot 804469 (1879 ms cast time + travel, no +500 ms ranged prep, live 2500 ms DBC); 823764 removes resists. Aura 561122 on the dummy 7400 ms after the cast start (~5.0 s old): present."
     },
     {
       "kind": "metric_delta",
@@ -15547,10 +15550,7 @@
       "trial": {
         "metric": "spell_damage_count",
         "spell": 800506,
-        "target": "dummy",
-        "also_spells": [
-          805508
-        ]
+        "target": "dummy"
       },
       "event": {
         "metric": "spell_cast_count",
@@ -15568,7 +15568,7 @@
         "every": 1
       },
       "setup_wait_ms": 1500,
-      "observe_source": "805439 ProcChance 40 ($h), Effect[2] aura 42 PROC_TRIGGER_SPELL -> Warden's Blade 805508; AscensionStarcallerEvents.cpp case 805439: damage && crit && Chance(player, id), then Cast(player, target, Highest(player, 805508)). Every damaging critical strike rolls, the triggered Warden's Blade hits included (805508 Effect[0] 121 + Effect[1] 31, DmgClass 2 melee, Speed 50: one damage event per cast), so a trial is every landed hit of Sentinel Glaive 800506 or Warden's Blade 805508 at the dummy (summed trial read, flat_chance_rate also_spells) and an event a cast of 805508. melee_crit_rating 100000 makes the hits critical. Lot C pilot without the sum: 0.679 and 0.693 Blade casts per Glaive hit, q/(1-q) = 0.667 for q 0.40."
+      "observe_source": "805439 ProcChance 40 ($h), Effect[2] aura 42 PROC_TRIGGER_SPELL -> Warden's Blade 805508; AscensionStarcallerEvents.cpp case 805439 passes GetEffect(EFFECT_2) and checks GetTriggeredByAuraSpellInfo() != GetSpellInfo() so triggered Warden's Blade 805508 hits do not self-proc Mandate (matching Ascension live log 2026-09-02 Anyndra: 80 Warden's Blade crits under Mandate + Highest Order with 0 self-retriggers). Each landed critical hit of Sentinel Glaive 800506 is an independent 40% trial (melee_crit_rating 100000), and each cast of 805508 is an event."
     },
     {
       "kind": "metric_delta",
@@ -17909,15 +17909,14 @@
       "applied_aura": 680811,
       "cast_spell": 804469,
       "cast_target": "dummy",
-      "read_after_ms": 3950,
+      "read_after_ms": 2300,
       "target_auras": [
         [
           804378,
           1
         ]
       ],
-      "observe_source": "680811 DurationIndex = 8000 ms ($680811d). Abilities.cpp casts 680811 on the target at a Starfire Shot 804469 hit when the target carries a Scattered Star 804378 (lot S f01: without the star no 680811). T4-2 (ADR 1454): target_auras sets one caster-owned star on the dummy right before the cast. T4-1 (ADR 1453): read_after_ms 3950 = 3500 ms ranged-slot cast + about 333 ms travel (20 yd, Speed 60) + about 117 ms, below the 4000 ms bound.",
-      "ranged_slot_cast": true
+      "observe_source": "680811 DurationIndex = 8000 ms ($680811d). Abilities.cpp casts 680811 on the target at a Starfire Shot 804469 hit when the target carries a Scattered Star 804378 (lot S f01: without the star no 680811). T4-2 (ADR 1454): target_auras sets one caster-owned star on the dummy right before the cast. T4-1 (ADR 1453): read_after_ms 3950 = 3500 ms ranged-slot cast + about 333 ms travel (20 yd, Speed 60) + about 117 ms, below the 4000 ms bound."
     },
     {
       "kind": "metric_delta",
@@ -18215,15 +18214,16 @@
       "cast_target": "dummy",
       "dummy_distance": 20,
       "cast_power": 100,
+      "base_cast_ms": 1503,
       "expected_pct": 10,
       "windows": [
         [
-          2400,
-          2650
+          1400,
+          1600
         ],
         [
-          2150,
-          2400
+          1250,
+          1450
         ]
       ],
       "observe_source": "Ishnu-alah 524638 Effect[1] aura 108 ADD_PCT_MODIFIER MiscValue 10 (SPELLMOD_CASTING_TIME) BasePoints -11 + 1 = -10% ($s2), class mask words 4 / 512 (Moon Arrow, Huntress Shot). SpellInfo::CalcCastTime adds 500 ms to a ranged-slot spell and then applies the caster's cast-time modifiers (SpellInfo.cpp:3151-3157). Moon Arrow 803925: CastingTimeIndex 5 = 2000 ms + 500 = 2500 ms; with 524638 known 2500 x 0.9 = 2250 ms (a 10 percent cut of the whole cast). Cast ends read by polling the casting state every millisecond (ADR 1457)."
@@ -18244,15 +18244,16 @@
       "cast_target": "dummy",
       "dummy_distance": 20,
       "cast_power": 2000,
+      "base_cast_ms": 1503,
       "expected_pct": 10,
       "windows": [
         [
-          2900,
-          3150
+          1400,
+          1600
         ],
         [
-          2600,
-          2850
+          1250,
+          1450
         ]
       ],
       "observe_source": "Ishnu-alah 524638 Effect[1] aura 108 ADD_PCT_MODIFIER MiscValue 10 (SPELLMOD_CASTING_TIME) BasePoints -11 + 1 = -10% ($s2), class mask words 4 / 512 (Moon Arrow, Huntress Shot). SpellInfo::CalcCastTime adds 500 ms to a ranged-slot spell and then applies the caster's cast-time modifiers (SpellInfo.cpp:3151-3157). Huntress Shot 680589: CastingTimeIndex 19 = 2500 ms + 500 = 3000 ms; with 524638 known 3000 x 0.9 = 2700 ms. Cast ends read by polling the casting state every millisecond (ADR 1457)."
@@ -19497,8 +19498,8 @@
       "fields": {
         "hand": 2
       },
-      "before_expected": 1000.0,
-      "expected": 862.1,
+      "before_expected": 1800.0,
+      "expected": 1551.78,
       "expected_ratio": 0.8621
     },
     {
@@ -20522,23 +20523,23 @@
       "reducer_learn": true,
       "reducer_wait_ms": 500,
       "strike_spell": 41394,
-      "strike_at_ms": 1000,
+      "strike_at_ms": 700,
       "windows": [
         [
-          2440,
-          2480
+          1475,
+          1525
         ],
         [
-          2930,
-          2970
+          1950,
+          2010
         ],
         [
-          2440,
-          2480
+          1475,
+          1525
         ],
         [
-          2730,
-          2800
+          1775,
+          1835
         ]
       ],
       "expected_pct": 35,
@@ -20559,23 +20560,23 @@
       "reducer_learn": true,
       "reducer_wait_ms": 500,
       "strike_spell": 41394,
-      "strike_at_ms": 1000,
+      "strike_at_ms": 700,
       "windows": [
         [
-          2440,
-          2480
+          1475,
+          1525
         ],
         [
-          2930,
-          2970
+          1950,
+          2010
         ],
         [
-          2440,
-          2480
+          1475,
+          1525
         ],
         [
-          2560,
-          2630
+          1600,
+          1660
         ]
       ],
       "expected_pct": 70,
@@ -22209,7 +22210,7 @@
           "witness": "either"
         }
       ],
-      "observe_source": "801401 MaxAffectedTargets 5 ($801401i). Consume() (AscensionStarcaller.cpp) heals with 801401 each valid unit within 15 yd of the star's target that is the caster or in its raid, nearest first (Nearby() sorts by distance then GUID), and stops at 5. The dummy stands 10 yd along x; allies a1-a6 stand 2, 2, 4, 4, 6, 6 yd from it, the caster 10 yd. Control: a1-a4 are not grouped, so the candidates are a5, a6 and the caster (3 heals, below the cap); treatment: a1-a4 join, 7 candidates, the 5 nearest healed (a1-a4 and one of a5/a6). witness either: every unit healed in one of the windows (heal_sum prepared phases, ADR 1462, provisional). The heal_base recipe prepares each phase (Light of the Naaru at the dummy, the Aspect, Lunar Eclipse with Lunar Phase 4, then Moonflow)."
+      "observe_source": "801401 MaxAffectedTargets 5 ($801401i). Consume() (AscensionStarcaller.cpp) heals with 801401 each valid unit within 801401's 20 yd radius (SpellRadius 207) of the star's target that is the caster or in its raid, players before pets and minions, then lowest health, then GUID (#15195, PR author's ruling following Cultist Black Blood #5184), and stops at 5. The dummy stands 10 yd along x; allies a1-a6 stand 2, 2, 4, 4, 6, 6 yd from it, the caster 10 yd. Control: a1-a4 are not grouped, so the candidates are a5, a6 and the caster (3 heals, below the cap); treatment: a1-a4 join, 7 full-health players, 5 healed. witness either: every unit healed in one of the windows (heal_sum prepared phases, ADR 1462, provisional). The heal_base recipe prepares each phase (Light of the Naaru at the dummy, the Aspect, Lunar Eclipse with Lunar Phase 4, then Moonflow)."
     },
     {
       "spell": 680809,
@@ -22747,15 +22748,16 @@
       "cast_target": "dummy",
       "cast_power": 2000,
       "dummy_distance": 20,
-      "expected_pct": 14.2857,
+      "base_cast_ms": 1879,
+      "expected_pct": 20,
       "windows": [
         [
-          3350,
-          3650
+          1780,
+          1980
         ],
         [
-          2850,
-          3150
+          1400,
+          1600
         ]
       ],
       "repeats": 3,
@@ -22768,7 +22770,7 @@
           1
         ]
       ],
-      "expected_source": "680801 Effect[0] aura 107 SPELLMOD_CASTING_TIME (misc 10) BasePoints -501 + 1 = -500 ms ($/1000;S1 sec = 0.5), class mask word 0 = 2048 (Starfire Shot 804469). Starfire Shot is 3000 ms plus the 500 ms of a ranged-slot cast (lot S note: 3500 to 3000 ms): a cut of 500/3500 = 14.2857%. Starfire Shot is refused without a Scattered Star 804378 on its target, so both arms set one on the dummy before every cast (cast_time_cut target_auras, ADR 1460, provisional). Not run: windows and repeats are the taking lot's to check; if the shot reads 3000 / 2500 (no ranged-slot 500), the windows move and expected_pct becomes 16.6667.",
+      "expected_source": "680801 Effect[0] -500 ms on Starfire Shot 804469 (2500 ms live DBC, no +500 ms ranged prep, 1879 -> 1503 ms with Auto Shot 75 +33%: a 20% cut).",
       "variant": "starfire_cast"
     },
     {
@@ -25636,9 +25638,6 @@
         "metric": "spell_damage_count",
         "spell": 800506,
         "target": "dummy",
-        "also_spells": [
-          805508
-        ],
         "critical": true
       },
       "event": {
@@ -25652,14 +25651,14 @@
         "every": 1
       },
       "setup_wait_ms": 1500,
-      "cycles": 200,
-      "unlearned_cycles": 80,
-      "trials_per_cycle": 0.6,
+      "cycles": 240,
+      "unlearned_cycles": 40,
+      "trials_per_cycle": 1,
       "parts": 4,
       "streams": 1,
-      "observe_source": "680771 Effect[1] aura 107 SPELLMOD_CHANCE_OF_SUCCESS (misc 18) +60 ($s2) on Shadowsong's Mandate 805439 (ProcChance 40): 40 + 60 = 100, so every damaging critical strike triggers Warden's Blade 805508 (AscensionStarcallerEvents.cpp case 805439: damage && crit && Chance(player, id), then Cast(player, target, Highest(player, 805508))). M14-2 route (row 188): natural crits (no crit rating fixture), so the Warden's Blade chain ends on its first non-critical hit; a trial is a critical hit of Sentinel Glaive 800506 or Warden's Blade 805508 at the dummy (trial critical filter + also_spells, ADR 1467 provisional), an event a cast of 805508. Certain chance judged on the pooled trials: one critical trial without its Blade alerts; the Wilson 99% lower bound must reach 0.97 (G-19 band of +60), so at least 215 critical trials with none missing. Control: both talents unlearned (no event, as the 805439 entry's control); the 805439 entry (row 434, 40%) is the arm without 680771. trials_per_cycle 0.25 is a placeholder for c/(1-c) at the natural crit chance c: run the pilot, then set trials from sizing.trials (M7-3) with at least 215 in the treatment. Lot W: the unlearned control needs critical trials of its own and a Warden without Shadowsong's Mandate has a critical chance near 0 (the +15% of 805439 is what makes the hits critical), so both arms carry melee_crit_rating 300 (player_ratings): the control then has trials and no event, the treatment is the same fixture plus the learned talents. Pilot (prove r19 / r20, 4 parts of 300 cycles): 841 and 848 critical trials, 0.70 per cycle, all with their Blade; the control 91 and 94 trials with no event; trials_per_cycle 0.6 is the conservative value of that pilot (M7-3).",
+      "observe_source": "680771 Effect[1] aura 107 SPELLMOD_CHANCE_OF_SUCCESS (misc 18) +60 ($s2) on Shadowsong's Mandate 805439 (ProcChance 40): 40 + 60 = 100, so every non-self-triggered damaging critical strike triggers Warden's Blade 805508. AscensionStarcallerEvents.cpp case 805439 passes GetEffect(EFFECT_2) and checks GetTriggeredByAuraSpellInfo() != GetSpellInfo(), preventing 805508 from self-retriggering Mandate (verified against Ascension live log 2026-09-02 Anyndra: 80 Warden's Blade crits, 0 self-retriggers). With no self-loop risk, melee_crit_rating 100000 forces 240 independent critical Sentinel Glaive 800506 trials across 4 parts (>= 215 required for Wilson 99% lower bound >= 0.97 under ADR 1467), each expected to trigger 805508 once.",
       "player_ratings": {
-        "melee_crit_rating": 300
+        "melee_crit_rating": 100000
       }
     },
     {
@@ -30619,6 +30618,13 @@
     "807741": "Warden",
     "807936": "Moon Guard"
   },
+  "value_reagents": [
+    {
+      "spell": 563725,
+      "cast_time_ms": 1503,
+      "reason": "Arrow of the Goddess 563725 has CastTimeEntry 5 (2000 ms) and casts in int(2000 / 1.33) = 1503 ms under Starcaller baseline Auto Shot 75 (+33% ranged haste)."
+    }
+  ],
   "value_links": [
     {
       "label": "680822 aura_amplitude_ms #4",

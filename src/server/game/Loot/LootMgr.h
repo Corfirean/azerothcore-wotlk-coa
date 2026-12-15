@@ -269,7 +269,7 @@ public:
     bool addConditionItem(Condition* cond);
     [[nodiscard]] bool isReference(uint32 id) const;
     // Every item entry this template can drop, references followed (the pool of a boss's guaranteed drop)
-    void CollectItems(std::vector<LootStoreItem const*>& out, uint8 depth = 0) const;
+    void CollectItems(std::vector<LootStoreItem const*>& out, uint8 depth = 0, uint16 lootMode = 0) const;
 
 private:
     LootStoreItemList Entries;                          // not grouped only
@@ -333,6 +333,7 @@ struct Loot
 
     // GUID of container that holds this loot (item_instance.entry), set for items that can be looted
     ObjectGuid containerGUID;
+    uint32 sourceItemEntry{0};
     ObjectGuid sourceWorldObjectGUID;
     GameObject* sourceGameObject{nullptr};
 

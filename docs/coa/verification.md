@@ -153,10 +153,13 @@ Stages run in this order. Each reports `passed`, `failed`, `unavailable` (a prer
    registrations and the tooling test suites. See [Source comparison base](#source-comparison-base). Its
    commands run concurrently (`--jobs N`, default the CPU count; each command isolates its own temp directories
    and mocked tools, so none of them share state); the stage's wall time is close to its single slowest command.
-   Every command times out after 120 s, except the heavy ones (`test_kinds.py`, `test_coverage.py` and the
-   `snapshots.py check` commands), which get 240 s because they take 50 to 120 s on a quiet machine and pass the
-   120 s limit when other builds or gameplay runs share the CPU. At most `--heavy-jobs N` of those run at the same
-   time (default 6); the others wait for a slot, and the timeout counts only from the moment a command starts.
+   Every command times out after 300 s, except the heavy ones (`test_kinds.py`, `test_coverage.py` and the
+   `snapshots.py check` commands), which get 600 s. A command that runs past its limit fails, even while it is
+   still making progress, so the limits leave room for a loaded machine. On 2026-12-07, `test_behaviours.py` took
+   101 to 118 s and `test_kinds.py` 216 to 230 s on a quiet machine; when other builds or gameplay runs shared the
+   CPU they took up to 123 s and 262 s, past the former 120 s and 240 s limits. At most `--heavy-jobs N` of those
+   run at the same time (default 6); the others wait for a slot, and the timeout counts only from the moment a
+   command starts.
    The snapshot checks write their generated scenarios under the system temp directory: when `/tmp` is small or
    under a quota (a failure reads `Disk quota exceeded`), set `TMPDIR` to a directory on a larger disk before
    running `verify_all.py` or `coa-verify`.
@@ -295,13 +298,15 @@ The `conformance` suite also regenerates every finished class and compares it wi
 (`conformance/snapshots/<class>.json`, ADR 0590); without the DBC set, as in GitHub CI, that check is skipped, so the
 local source stage is mandatory before a PR. When the diff touches a shared engine file (`ENGINE_FILES` in
 `tools/check_source.py`: `Unit.cpp`, `StatSystem.cpp`, `Spell.cpp`, `SpellEffects.cpp`, `SpellAuraEffects.cpp`,
-`SpellInfo.cpp`, `SpellMgr.cpp`, ...), the source stage prints, and `report.json` keeps under the source summary's
-`conformance_reruns`, the one command that reruns every finished class: `conformance.py rerun --records <count-of-record
-map>` (ADR 1437). It does not fail the stage (ADR 0591); `rerun.json` states each generation `clean`, `review`,
-`incomplete`, `no_record` or `error`, and the rerun is still
-required ([class conformance guide](class-conformance.md#145-guards-for-finished-classes)). A changed file of a
-finished class, or a shared CoA file, prints an advisory rerun the same way, for that class only or for every finished
-class (ADR 1439).
+`SpellInfo.cpp`, `SpellMgr.cpp`, ...) or a shared CoA file, the source stage prints, and `report.json` keeps under the
+source summary's `conformance_reruns`, `conformance.py rerun --short --records <count-of-record map>` (ADR 1437, ADR
+1632, ADR 1705), the map being `records.json` of a clone of
+[coa-conformance-records](https://github.com/Conquest-of-AzerothCore/coa-conformance-records). Apply the
+strict-necessity triage in [class conformance guide](class-conformance.md#145-guards-for-finished-classes) (skip Tier 0
+out-of-scope changes, target Tier 1 bounded changes to `<= 4` classes, run `--short` for Tier 2 changes (`> 4` finished
+classes or unbounded combat scope), and record the tier and rationale in the PR); it never fails the source stage
+(`enforced: false`, ADR 0591). A changed file of a finished class prints an advisory `--class N --short` rerun
+(ADR 1439, ADR 1705).
 
 ## Results and exit codes
 
@@ -427,9 +432,10 @@ the `batch.py` defaults (`--step-ms`, `--active-wait-cap-ms`, `--poll-cap-ms`), 
 change. `wait`, `within_ms` and step `elapsed_ms` use game time on both clocks; on the real clock it follows the
 wall clock at world-tick resolution. `timeout_ms` covers the real setup time until every actor is ready plus the
 game time after that, and the server fails a case that runs three times `timeout_ms` of real time from admission.
-An accelerated case may set `timeout_ms` up to one hour of game time under either schema; at real pace (the real
+An accelerated case may set `timeout_ms` up to two hours of game time under either schema; at real pace (the real
 clock, single mode and a `pace: real` diagnostic) the cap stays 10 minutes under schema 1 and 20 minutes under
-schema 2 ([ADR 0139](../adr/0139-accelerated-scenarios-may-run-an-hour-of-game-time.md)). Catalog definitions keep
+schema 2 ([ADR 0139](../adr/0139-accelerated-scenarios-may-run-an-hour-of-game-time.md),
+[ADR 1552](../adr/1552-accelerated-scenarios-may-run-two-hours-of-game-time.md)). Catalog definitions keep
 the real-pace cap so that they run on both clocks; only a `--scenario` file outside the catalog can use the longer
 one, and `verify_all.py --gameplay-clock real` rejects such a file before any stage. The hang rule below scales
 with the case's own `timeout_ms`, so only a case that asks for more time waits longer before it counts as hung.

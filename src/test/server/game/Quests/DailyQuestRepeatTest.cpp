@@ -20,26 +20,11 @@
 #include "QuestDef.h"
 #include "ScriptDefines/PlayerScript.h"
 #include "IntegrationTestFixture.h"
-#include <algorithm>
 #include <array>
-#include <vector>
+#include <optional>
 
 namespace
 {
-// GetQuestTemplate reads a private cache that only loading the quests fills; an explicit instantiation may name it.
-struct QuestCacheTag
-{
-    using Type = std::vector<Quest*> ObjectMgr::*;
-    friend Type Member(QuestCacheTag);
-};
-
-template <typename Tag, typename Tag::Type Pointer>
-struct ExposeMember
-{
-    friend typename Tag::Type Member(Tag) { return Pointer; }
-};
-
-template struct ExposeMember<QuestCacheTag, &ObjectMgr::_questTemplatesFast>;
 
 constexpr uint32 DailyQuestId = 99991;
 constexpr uint32 SiblingQuestId = 99992;
@@ -80,12 +65,10 @@ protected:
         (void)script;
 
         player = CreateTestPlayer();
-        QuestTemplates().emplace(DailyQuestId, &daily);
-        QuestTemplates().emplace(SiblingQuestId, &sibling);
-        previousCache = QuestCache();
-        QuestCache().resize(std::max<std::size_t>(previousCache.size(), SiblingQuestId + 1), nullptr);
-        QuestCache()[DailyQuestId] = &daily;
-        QuestCache()[SiblingQuestId] = &sibling;
+        daily.emplace(emptyQuestRecord.data(), DailyQuestId);
+        sibling.emplace(emptyQuestRecord.data(), SiblingQuestId);
+        sObjectMgr->SetQuestTemplateForTest(DailyQuestId, &*daily);
+        sObjectMgr->SetQuestTemplateForTest(SiblingQuestId, &*sibling);
         sObjectMgr->mExclusiveQuestGroups.emplace(ExclusiveGroupId, DailyQuestId);
         sObjectMgr->mExclusiveQuestGroups.emplace(ExclusiveGroupId, SiblingQuestId);
     }
@@ -94,45 +77,35 @@ protected:
     {
         RepeatDailyQuestScript::AllowedPlayer = nullptr;
         sObjectMgr->mExclusiveQuestGroups.erase(ExclusiveGroupId);
-        QuestTemplates().erase(DailyQuestId);
-        QuestTemplates().erase(SiblingQuestId);
-        QuestCache() = previousCache;
+        sObjectMgr->SetQuestTemplateForTest(DailyQuestId, nullptr);
+        sObjectMgr->SetQuestTemplateForTest(SiblingQuestId, nullptr);
+        daily.reset();
+        sibling.reset();
         IntegrationTestFixture::TearDown();
     }
 
-    static ObjectMgr::QuestMap& QuestTemplates()
-    {
-        return const_cast<ObjectMgr::QuestMap&>(sObjectMgr->GetQuestTemplates());
-    }
-
-    static std::vector<Quest*>& QuestCache()
-    {
-        return (*sObjectMgr).*Member(QuestCacheTag{});
-    }
-
-    std::vector<Quest*> previousCache;
     std::array<::Field, 106> emptyQuestRecord;
-    DailyQuest daily{emptyQuestRecord.data(), DailyQuestId};
-    DailyQuest sibling{emptyQuestRecord.data(), SiblingQuestId};
+    std::optional<DailyQuest> daily;
+    std::optional<DailyQuest> sibling;
     TestPlayer* player = nullptr;
 };
 
 TEST_F(DailyQuestRepeatTest, RepeatPermissionLeavesSiblingBlocked)
 {
     player->SetDailyQuestStatus(DailyQuestId);
-    EXPECT_FALSE(player->SatisfyQuestDay(&daily, false));
+    EXPECT_FALSE(player->SatisfyQuestDay(&*daily, false));
 
     RepeatDailyQuestScript::AllowedPlayer = player;
-    EXPECT_TRUE(player->SatisfyQuestDay(&daily, false));
-    EXPECT_TRUE(player->SatisfyQuestExclusiveGroup(&daily, false));
-    EXPECT_FALSE(player->SatisfyQuestExclusiveGroup(&sibling, false));
+    EXPECT_TRUE(player->SatisfyQuestDay(&*daily, false));
+    EXPECT_TRUE(player->SatisfyQuestExclusiveGroup(&*daily, false));
+    EXPECT_FALSE(player->SatisfyQuestExclusiveGroup(&*sibling, false));
 }
 
 TEST_F(DailyQuestRepeatTest, RepeatCompletionKeepsFirstEmptySlotAvailable)
 {
     player->SetUInt32Value(PLAYER_FIELD_DAILY_QUESTS_1 + 1, DailyQuestId);
     RepeatDailyQuestScript::AllowedPlayer = player;
-    ASSERT_TRUE(player->SatisfyQuestDay(&daily, false));
+    ASSERT_TRUE(player->SatisfyQuestDay(&*daily, false));
 
     player->SetDailyQuestStatus(DailyQuestId);
     EXPECT_EQ(player->GetUInt32Value(PLAYER_FIELD_DAILY_QUESTS_1), 0u);

@@ -24,8 +24,8 @@
 
 // A world boss fought in the boss map Ascension built for him, the way Setis is: a shrine in the open world takes
 // players in (Normal only), his health is per player in his map, he drops one of his items for every four players,
-// every player gets Runes of Ascension, Bazaar Tokens and a Treasures of Azeroth chest, and the portal he leaves
-// behind (where he falls, or at its fixed spot) or the shrine at the entrance takes them back out.
+// every player gets Runes of Ascension, Bazaar Tokens and a Treasures of Azeroth chest, and the shrine at the
+// entrance takes them back out.
 namespace coa_world_boss_instance
 {
     constexpr uint32 ITEM_RUNE_OF_ASCENSION = 375250;
@@ -36,7 +36,6 @@ namespace coa_world_boss_instance
     constexpr uint32 TOKENS_MAX = 150;
     constexpr uint8 NORMAL_GROUP = 1;
     constexpr float SHRINE_ARRIVAL = 20.0f;
-    constexpr uint32 PORTAL_SECONDS = 600;
 
     struct Config
     {
@@ -47,8 +46,9 @@ namespace coa_world_boss_instance
         uint32 shrineText;
         uint32 worldMap;
         Position shrine;
-        uint32 exitPortal;
-        Position exitPortalAt;      // its fixed spot; left at 0, the portal opens where he falls
+        float shrineArrival = SHRINE_ARRIVAL;
+        float arrivalTurn = 0.0f;
+        float arrivalLift = 20.0f;
     };
 
     inline void GiveOrMail(Player* player, std::string const& sender, uint32 item, uint32 count)
@@ -121,15 +121,15 @@ namespace coa_world_boss_instance
         {
             if (!player->IsAlive())
                 return true;
-            // Twenty yards out in front of the shrine, facing it.
+            // Out in front of the shrine, facing it.
             Position const& shrine = _config.shrine;
-            float const away = shrine.GetOrientation();
-            float const x = shrine.GetPositionX() + SHRINE_ARRIVAL * std::cos(away);
-            float const y = shrine.GetPositionY() + SHRINE_ARRIVAL * std::sin(away);
+            float const away = shrine.GetOrientation() + _config.arrivalTurn;
+            float const x = shrine.GetPositionX() + _config.shrineArrival * std::cos(away);
+            float const y = shrine.GetPositionY() + _config.shrineArrival * std::sin(away);
             float z = shrine.GetPositionZ();
             if (Map* world = sMapMgr->CreateBaseMap(_config.worldMap))
             {
-                float const ground = world->GetHeight(x, y, z + 20.0f);
+                float const ground = world->GetHeight(x, y, z + _config.arrivalLift);
                 if (ground > INVALID_HEIGHT)
                     z = ground;
             }
@@ -182,10 +182,6 @@ namespace coa_world_boss_instance
                 GiveOrMail(player, sender, ITEM_BAZAAR_TOKEN, urand(TOKENS_MIN, TOKENS_MAX));
                 GiveOrMail(player, sender, ITEM_TREASURES_OF_AZEROTH, 1);
             });
-            Position const& at = _config.exitPortalAt.GetPositionX() != 0.0f ? _config.exitPortalAt
-                : static_cast<Position const&>(*boss);
-            boss->SummonGameObject(_config.exitPortal, at.GetPositionX(), at.GetPositionY(), at.GetPositionZ(),
-                at.GetOrientation(), 0, 0, 0, 0, PORTAL_SECONDS, true, GO_SUMMON_TIMED_DESPAWN);
         }
 
     private:
@@ -211,11 +207,10 @@ namespace coa_world_boss_instance
         Config const& _config;
     };
 
-    inline void AddScripts(char const* altar, char const* exit, char const* leave, char const* death,
+    inline void AddScripts(char const* altar, char const* leave, char const* death,
         Config const& config)
     {
         new go_altar(altar, config);
-        new go_exit(exit, config);
         new go_exit(leave, config);
         new boss_death(death, config);
         new revive((std::string(death) + "_revive").c_str(), config);

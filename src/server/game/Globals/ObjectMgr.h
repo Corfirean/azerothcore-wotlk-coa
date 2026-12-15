@@ -36,6 +36,7 @@
 #include "TemporarySummon.h"
 #include "Trainer.h"
 #include "VehicleDefines.h"
+#include <atomic>
 #include <functional>
 #include <limits>
 #include <map>
@@ -781,6 +782,7 @@ public:
 
     CreatureTemplate const* GetCreatureTemplate(uint32 entry);
     [[nodiscard]] CreatureTemplateContainer const* GetCreatureTemplates() const { return &_creatureTemplateStore; }
+    [[nodiscard]] uint32 GetCreatureTemplateGeneration() const { return _creatureTemplateGeneration.load(std::memory_order_acquire); }
     CreatureModelInfo const* GetCreatureModelInfo(uint32 modelId) const;
     CreatureModelInfo const* GetCreatureModelRandomGender(CreatureModel* model, CreatureTemplate const* creatureTemplate) const;
     static CreatureModel const* ChooseDisplayId(CreatureTemplate const* cinfo, CreatureData const* data = nullptr);
@@ -861,6 +863,23 @@ public:
     }
 
     [[nodiscard]] QuestMap const& GetQuestTemplates() const { return _questTemplates; }
+
+    void SetQuestTemplateForTest(uint32 questId, Quest* quest)
+    {
+        if (quest)
+        {
+            _questTemplates[questId] = quest;
+            if (questId >= _questTemplatesFast.size())
+                _questTemplatesFast.resize(questId + 1, nullptr);
+            _questTemplatesFast[questId] = quest;
+        }
+        else
+        {
+            _questTemplates.erase(questId);
+            if (questId < _questTemplatesFast.size())
+                _questTemplatesFast[questId] = nullptr;
+        }
+    }
 
     [[nodiscard]] uint32 GetQuestForAreaTrigger(uint32 Trigger_ID) const
     {
@@ -1689,6 +1708,7 @@ private:
     CellObjectGuids _emptyCellObjectGuids;
     CreatureDataContainer _creatureDataStore;
     CreatureTemplateContainer _creatureTemplateStore;
+    std::atomic<uint32> _creatureTemplateGeneration{0}; // bumped by LoadCreatureTemplate(); keys Creature::GetScriptId()'s cache
     CreatureCustomIDsContainer _creatureCustomIDsStore;
     std::vector<CreatureTemplate*> _creatureTemplateStoreFast; // pussywizard
     CreatureModelContainer _creatureModelStore;

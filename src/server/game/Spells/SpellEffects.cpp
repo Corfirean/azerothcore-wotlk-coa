@@ -22,7 +22,6 @@
 #include "BattlegroundSA.h"
 #include "CellImpl.h"
 #include "Containers.h"
-#include "Corpse.h"
 #include "DBCStores.h"
 #include <array>
 #include "Chat.h"
@@ -352,14 +351,27 @@ void ResetAscensionCooldown(Player* player, uint32 spellId, bool resetCategory)
     if (!player || !spellId)
         return;
 
-    player->RemoveSpellCooldown(spellId, true);
-
+    // A reset on a spell with no cooldown has nothing to clear: skipping the
+    // clear as well keeps the client's shared global-cooldown sweep intact,
+    // and skipping the re-send avoids surfacing its remainder as a phantom
+    // spell cooldown starting after the real GCD.
+    bool cleared = player->HasSpellCooldown(spellId);
     uint32 category = 0;
     if (resetCategory)
         if (SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId))
             if ((category = spellInfo->GetCategory()))
-                player->RemoveCategoryCooldown(category);
+            {
+                SpellCategoryStore::const_iterator categorySpells = sSpellsByCategoryStore.find(category);
+                if (categorySpells != sSpellsByCategoryStore.end())
+                    for (std::pair<bool, uint32> const& categorySpell : categorySpells->second)
+                        cleared = cleared || player->HasSpellCooldown(categorySpell.second);
+            }
+    if (!cleared)
+        return;
 
+    player->RemoveSpellCooldown(spellId, true);
+    if (category)
+        player->RemoveCategoryCooldown(category);
     ResendRemainingGlobalCooldowns(player, spellId, category);
 }
 
@@ -874,7 +886,8 @@ void Spell::EffectAscensionRefreshAura(SpellEffIndex effIndex)
         return;
     }
 
-    int32 duration = effect.MiscValueB ? aura->GetDuration() + damage : damage;
+    int32 const oldDuration = aura->GetDuration();
+    int32 duration = effect.MiscValueB ? oldDuration + damage : damage;
     if (duration <= 0)
     {
         aura->Remove();
@@ -884,6 +897,11 @@ void Spell::EffectAscensionRefreshAura(SpellEffIndex effIndex)
     if (duration > aura->GetMaxDuration())
         aura->SetMaxDuration(duration);
     aura->SetDuration(duration);
+
+    if (!effect.MiscValueB || duration > oldDuration)
+        for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+            if (AuraEffect* aurEff = aura->GetEffect(i); aurEff && aurEff->IsPeriodic())
+                aurEff->ResetTicks();
 }
 
 void Spell::EffectAscensionModifyAuraStacks(SpellEffIndex effIndex)
@@ -1182,13 +1200,7 @@ void Spell::EffectResurrectNew(SpellEffIndex effIndex)
     uint32 health = damage;
     uint32 mana = m_spellInfo->Effects[effIndex].MiscValue;
     ExecuteLogEffectResurrect(effIndex, target);
-    bool const playerCaster = m_caster->IsPlayer();
-    Corpse* corpse = playerCaster ? target->GetCorpse() : nullptr;
-    uint32 const mapId = corpse ? corpse->GetMapId() : (playerCaster ? target->GetMapId() : m_caster->GetMapId());
-    float const x = corpse ? corpse->GetPositionX() : (playerCaster ? target->GetPositionX() : m_caster->GetPositionX());
-    float const y = corpse ? corpse->GetPositionY() : (playerCaster ? target->GetPositionY() : m_caster->GetPositionY());
-    float const z = corpse ? corpse->GetPositionZ() : (playerCaster ? target->GetPositionZ() : m_caster->GetPositionZ());
-    target->setResurrectRequestData(m_caster->GetGUID(), mapId, x, y, z, health, mana);
+    target->setResurrectRequestData(m_caster->GetGUID(), m_caster->GetMapId(), m_caster->GetPositionX(), m_caster->GetPositionY(), m_caster->GetPositionZ(), health, mana);
     SendResurrectRequest(target);
 }
 
@@ -3724,6 +3736,9 @@ void Spell::EffectDispel(SpellEffIndex effIndex)
         return;
 
     WorldPacket dataSuccess(SMSG_SPELLDISPELLOG, 8 + 8 + 4 + 1 + 4 + success_list.size() * 5);
+    Map* combatLogMap = m_caster->FindMap();
+    if (combatLogMap && !combatLogMap->IsCombatLoggingEnabled())
+        combatLogMap = nullptr;
     // Send packet header
     dataSuccess << unitTarget->GetPackGUID();               // Victim GUID
     dataSuccess << m_caster->GetPackGUID();                 // Caster GUID
@@ -3735,6 +3750,9 @@ void Spell::EffectDispel(SpellEffIndex effIndex)
         // Send dispelled spell info
         dataSuccess << uint32(itr->first->GetId());              // Spell Id
         dataSuccess << uint8(0);                        // 0 - dispelled !=0 cleansed
+        if (combatLogMap)
+            sScriptMgr->OnCombatLogDispel(combatLogMap, m_caster, unitTarget, m_spellInfo->Id, itr->first->GetId(),
+                CombatLogDispelOp::Dispel);
         unitTarget->RemoveAurasDueToSpellByDispel(itr->first->GetId(), m_spellInfo->Id, itr->first->GetCasterGUID(), m_caster, itr->second);
     }
     m_caster->SendMessageToSet(&dataSuccess, true);
@@ -5772,13 +5790,7 @@ void Spell::EffectResurrect(SpellEffIndex effIndex)
 
     ExecuteLogEffectResurrect(effIndex, target);
 
-    bool const playerCaster = m_caster->IsPlayer();
-    Corpse* corpse = playerCaster ? target->GetCorpse() : nullptr;
-    uint32 const mapId = corpse ? corpse->GetMapId() : (playerCaster ? target->GetMapId() : m_caster->GetMapId());
-    float const x = corpse ? corpse->GetPositionX() : (playerCaster ? target->GetPositionX() : m_caster->GetPositionX());
-    float const y = corpse ? corpse->GetPositionY() : (playerCaster ? target->GetPositionY() : m_caster->GetPositionY());
-    float const z = corpse ? corpse->GetPositionZ() : (playerCaster ? target->GetPositionZ() : m_caster->GetPositionZ());
-    target->setResurrectRequestData(m_caster->GetGUID(), mapId, x, y, z, health, mana);
+    target->setResurrectRequestData(m_caster->GetGUID(), m_caster->GetMapId(), m_caster->GetPositionX(), m_caster->GetPositionY(), m_caster->GetPositionZ(), health, mana);
     SendResurrectRequest(target);
 }
 
@@ -6826,6 +6838,9 @@ void Spell::EffectStealBeneficialBuff(SpellEffIndex effIndex)
         return;
 
     WorldPacket dataSuccess(SMSG_SPELLSTEALLOG, 8 + 8 + 4 + 1 + 4 + std::max(damage, 0) * 5);
+    Map* combatLogMap = m_caster->FindMap();
+    if (combatLogMap && !combatLogMap->IsCombatLoggingEnabled())
+        combatLogMap = nullptr;
     dataSuccess << unitTarget->GetPackGUID();       // Victim GUID
     dataSuccess << m_caster->GetPackGUID();         // Caster GUID
     dataSuccess << uint32(m_spellInfo->Id);         // dispel spell id
@@ -6835,6 +6850,9 @@ void Spell::EffectStealBeneficialBuff(SpellEffIndex effIndex)
     {
         dataSuccess << uint32(itr->first);          // Spell Id
         dataSuccess << uint8(0);                    // 0 - steals !=0 transfers
+        if (combatLogMap)
+            sScriptMgr->OnCombatLogDispel(combatLogMap, m_caster, unitTarget, m_spellInfo->Id, itr->first,
+                CombatLogDispelOp::Steal);
         unitTarget->RemoveAurasDueToSpellBySteal(itr->first, itr->second, m_caster);
     }
     m_caster->SendMessageToSet(&dataSuccess, true);

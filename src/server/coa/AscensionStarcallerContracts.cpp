@@ -88,7 +88,7 @@ void ApplyContracts(SpellInfo* info)
         info->Effects[0].TriggerSpell = 0;
         dummy(1);
     }
-    if (id == 524643)
+    if (id == 524643 || id == 525075)
         info->SpellFamilyFlags[1] |= 0x40;
     if (id == 706301)
         dummy(0);
@@ -98,9 +98,7 @@ void ApplyContracts(SpellInfo* info)
         mod(2, SPELL_AURA_ADD_PCT_MODIFIER, 100, SPELLMOD_COST, flag96(536870912, 0, 0));
     }
     if (id == 503583)
-    {
-        mod(1, SPELL_AURA_ADD_PCT_MODIFIER, -10, SPELLMOD_COST, flag96(0, 268435456, 0));
-    }
+        mod(2, SPELL_AURA_ADD_FLAT_MODIFIER, 0, SPELLMOD_COST, flag96(0, 268435456, 0));
     if (id == 802985)
     {
         dummy(0);
@@ -165,7 +163,7 @@ void ApplyContracts(SpellInfo* info)
     }
     if (id == 680847)
         dummy(0);
-    if (id == 704772)
+    if (id == 704772 || id == 707752)
     {
         dummy(0);
         info->AuraInterruptFlags &= ~(AURA_INTERRUPT_FLAG_CAST | AURA_INTERRUPT_FLAG_SPELL_ATTACK);

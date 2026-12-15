@@ -89,12 +89,13 @@ class SourceSelectionTests(unittest.TestCase):
         self.assertEqual(reruns['class_files'], [])
         self.assertEqual(reruns['shared_class_files'], [])
         self.assertEqual(reruns['command'], 'python -B apps/coa-gameplay-test/conformance/conformance.py rerun '
-                                            '--records <count-of-record map>')
+                                            '--short --records <count-of-record map>')
         self.assertTrue({(19, 'all'), (19, 'stack'), (23, 'all')}
                         <= {(entry['class_id'], entry['generation']) for entry in reruns['classes']})
         self.assertNotIn('commands', reruns['classes'][0])
         text = check_source.rerun_text(reruns)
         self.assertIn(reruns['command'], text)
+        self.assertIn('strict-necessity triage', text)
         self.assertIn('necromancer (23) all', text)
         self.assertEqual(len(text.splitlines()), 4)
 
@@ -109,7 +110,7 @@ class SourceSelectionTests(unittest.TestCase):
         self.assertEqual({(entry['class_id'], entry['generation']) for entry in reruns['classes']},
                          {(19, 'all'), (19, 'stack')})
         text = check_source.rerun_text(reruns)
-        for expected in ['advisory, not required', 'under 5 minutes', '(templar 19)', reruns['command']]:
+        for expected in ['advisory, not required', '--short', '(templar 19)', reruns['command']]:
             self.assertIn(expected, text)
 
     def test_class_files_of_two_classes_select_both_in_id_order(self):
@@ -117,14 +118,17 @@ class SourceSelectionTests(unittest.TestCase):
                                                   'src/server/coa/AscensionNecromancer.h'])
         self.assertTrue(reruns['command'].endswith(' --class 13 --class 23'))
 
-    def test_a_shared_file_prints_the_advisory_rerun_of_every_finished_class(self):
+    def test_a_shared_file_prints_the_triage_rerun_of_every_finished_class(self):
         path = 'src/server/coa/AscensionCompat.cpp'
         reruns = check_source.conformance_reruns([path])
         self.assertEqual(reruns['command'], check_source.rerun_invocation())
         finished = {entry['class_id'] for entry in check_source.finished_classes()}
         self.assertEqual({entry['class_id'] for entry in reruns['classes']}, finished)
-        self.assertTrue(reruns['advisory'])
+        self.assertFalse(reruns['advisory'])
         self.assertEqual(reruns['shared_class_files'], [path])
+        text = check_source.rerun_text(reruns)
+        self.assertIn('strict-necessity triage', text)
+        self.assertNotIn('advisory, not required', text)
 
     def test_shared_and_class_files_print_both_headers_in_order(self):
         reruns = check_source.conformance_reruns(['src/server/coa/AscensionTemplarAuras.cpp',
@@ -134,7 +138,7 @@ class SourceSelectionTests(unittest.TestCase):
         self.assertTrue(lines[1].startswith('Finished-class files changed:'))
         self.assertEqual(reruns['rule'], check_source.SHARED_CLASS_FILE_RULE)
         self.assertEqual(reruns['command'], check_source.rerun_invocation())
-        self.assertTrue(reruns['advisory'])
+        self.assertFalse(reruns['advisory'])
 
     def test_an_engine_file_keeps_the_full_rule_over_class_and_shared_files(self):
         reruns = check_source.conformance_reruns(['src/server/game/Entities/Unit/Unit.cpp',
@@ -165,12 +169,16 @@ class SourceSelectionTests(unittest.TestCase):
             self.assertIsNone(check_source.conformance_reruns([no_effect]))
 
     def test_unfinished_class_and_no_effect_files_print_nothing(self):
-        self.assertIsNone(check_source.conformance_reruns([
-            'src/server/coa/AscensionTinker.cpp', 'src/server/coa/AscensionAccountInfo.cpp',
-            'data/sql/updates/pending_db_world/x.sql']))
+        finished = [entry for entry in check_source.finished_classes() if entry['class_id'] != 22]
+        with patch.object(check_source, 'finished_classes', return_value=finished):
+            self.assertIsNone(check_source.conformance_reruns([
+                'src/server/coa/AscensionChronomancerTime.cpp', 'src/server/coa/AscensionAccountInfo.cpp',
+                'data/sql/updates/pending_db_world/x.sql']))
 
     def test_rerun_invocation_names_selected_classes(self):
-        self.assertTrue(check_source.rerun_invocation([23, 19]).endswith(' --class 23 --class 19'))
+        command = check_source.rerun_invocation([23, 19])
+        self.assertIn('--short --records <count-of-record map>', command)
+        self.assertTrue(command.endswith(' --class 23 --class 19'))
 
     def test_the_rerun_listing_reaches_the_json_result_without_failing_it(self):
         output = io.StringIO()
@@ -202,7 +210,7 @@ class SourceSelectionTests(unittest.TestCase):
     def test_new_or_deleted_module_sources_require_registration_check(self):
         for path in ['src/server/coa/AscensionExample.cpp',
                      'src/server/coa/nested/Example.cpp']:
-            self.assertEqual(check_source.select([path])['checks'], ['registrations', 'class-files'])
+            self.assertEqual(check_source.select([path])['checks'], ['proc-audit', 'registrations', 'class-files'])
 
     def test_native_spell_layout_sources_select_dbc_and_mechanic_checks(self):
         for path in ['src/server/shared/DataStores/DBCStructure.h', 'src/server/shared/DataStores/DBCfmt.h']:
@@ -220,6 +228,27 @@ class SourceSelectionTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn('class-buffs', check_source.select([path])['checks'])
         self.assertEqual(check_source.SUITES['class-buffs']['commands'], [['tools/test_coa_class_buffs.py']])
+
+    def test_proc_audit_changes_select_proc_audit_suite(self):
+        for path in ['tools/coa_proc_audit.py', 'tools/test_coa_proc_audit.py',
+                     'apps/coa-dbc/client_dbc.py', 'apps/coa-gameplay-test/conformance/streamed.py',
+                     'src/server/coa/AscensionAreaPoolCap.h',
+                     'src/server/coa/AscensionFoo.h',
+                     'src/server/coa/AscensionWorldforgedItemProcs.cpp',
+                     'src/server/coa/AscensionStarcallerEvents.cpp',
+                     'src/server/coa/AscensionPvpPower.cpp',
+                     'src/server/coa/AscensionTemplarContracts.cpp',
+                     'data/sql/base/db_world/spell_proc.sql',
+                     'data/sql/base/db_world/spell_script_names.sql',
+                     'data/sql/base/db_world/spell_ranks.sql',
+                     'data/sql/updates/db_world/2026_01_01_00_world.sql',
+                     'data/sql/updates/pending_db_world/rev_20261201_00_later.sql']:
+            with self.subTest(path=path):
+                self.assertIn('proc-audit', check_source.select([path])['checks'])
+        self.assertEqual(
+            check_source.SUITES['proc-audit']['commands'],
+            [['tools/test_coa_proc_audit.py'], ['tools/coa_proc_audit.py', '--no-dbc', '--check']],
+        )
 
     def test_test_selection_changes_run_all_fast_suites(self):
         for path in check_source.CONTROL_FILES:
@@ -291,7 +320,7 @@ class SourceSelectionTests(unittest.TestCase):
                           return_value=subprocess.CompletedProcess([], 0, '', '')) as run:
             check_source.execute([*heavy, *light], jobs=1)
         timeouts = [call.kwargs['timeout'] for call in run.call_args_list]
-        self.assertEqual(timeouts, [240, 240, 240, 120, 120])
+        self.assertEqual(timeouts, [600, 600, 600, 300, 300])
 
     def test_every_snapshot_check_command_is_heavy(self):
         commands = check_source.snapshot_commands()

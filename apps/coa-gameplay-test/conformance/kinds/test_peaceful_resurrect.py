@@ -266,3 +266,116 @@ class PeacefulResurrectAuraTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+COUNT_ENTRY = {
+    'spell': 803631, 'kind': 'peaceful_resurrect', 'variant': 'peaceful', 'label_suffix': 'peaceful',
+    'name': 'Defibrillate', 'quote': 'Brings up to $i dead allies within $a1 yds back to life with $s1 health',
+    'combat_cast': 500232, 'dead_allies': 6, 'outside_yd': 20,
+    'claims': [{'claim': 'health'}, {'claim': 'count'}]}
+
+
+def count_reading(ally: str) -> str:
+    return f'803631 peaceful_resurrect peaceful count_alive {ally}'
+
+
+@unittest.skipUnless(DBC_DIR.is_dir(), f'server DBC set not found at {DBC_DIR}')
+class PeacefulResurrectCountTests(unittest.TestCase):
+    def setUp(self):
+        self.scenario, expectations = behaviour_scenario(load_class_file(28), COUNT_ENTRY)
+        self.count = next(expectation for expectation in expectations if expectation.model['claim'] == 'count')
+
+    def judged(self, raised: int, outside: int = 0):
+        allies = [ALLY] + [f'{ALLY}_{index}' for index in range(2, 7)]
+        values = {count_reading(ally): float(index < raised) for index, ally in enumerate(allies)}
+        values[count_reading(f'{ALLY}_outside')] = float(outside)
+        return judge_behaviour(base_verdict(self.count), FakeRun(values), self.count)
+
+    def test_six_dead_allies_and_one_outside_take_one_more_cast_and_each_answer(self):
+        run.validate(self.scenario)
+        steps = self.scenario['steps']
+        allies = [ALLY] + [f'{ALLY}_{index}' for index in range(2, 7)] + [f'{ALLY}_outside']
+        self.assertEqual([player['id'] for player in self.scenario['players']], [CASTER] + allies)
+        self.assertIn({'action': 'relocate', 'actor': f'{ALLY}_outside', 'dx': 20}, steps)
+        casts = [index for index, step in enumerate(steps) if step['action'] == 'cast' and step['spell'] == 803631]
+        self.assertEqual(len(casts), 3)
+        dying = [step['actor'] for step in steps[casts[0]:casts[1]] if step['action'] == 'die']
+        self.assertEqual(dying, allies)
+        answers = [step['actor'] for step in steps[casts[1]:casts[2]] if step['action'] == 'client_packet']
+        self.assertEqual(answers[:len(allies)], allies)
+        self.assertEqual(self.count.displayed, '5')
+        self.assertIn('exactly 5 (MaxAffectedTargets)', self.scenario['contract'])
+
+    def test_the_count_holds_only_at_the_cap_with_the_outside_ally_dead(self):
+        self.assertEqual(self.judged(5).status, 'ok')
+        self.assertEqual(self.judged(6).status, 'alert')
+        self.assertEqual(self.judged(4).status, 'alert')
+        self.assertEqual(self.judged(5, outside=1).status, 'alert')
+
+    def test_a_count_needs_more_dead_allies_than_the_cap_and_an_outside_ally_past_the_radius(self):
+        for changes in ({'dead_allies': 5}, {'dead_allies': 7}, {'dead_allies': None}, {'outside_yd': 17},
+                        {'outside_yd': 21}, {'claims': [{'claim': 'health'}]}):
+            entry = {key: value for key, value in {**COUNT_ENTRY, **changes}.items() if value is not None}
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                behaviour_scenario(load_class_file(28), entry)
+
+
+DEAD_ENTRY = {
+    'spell': 807949, 'kind': 'peaceful_resurrect', 'variant': 'peaceful', 'name': 'Resynchronize',
+    'quote': 'returning all party members to life with $s1 health', 'label_suffix': 'peaceful',
+    'claims': [{'claim': 'refusal', 'quote': 'but cannot be used in combat.'},
+               {'claim': 'dead', 'quote': 'Can be cast while dead,'}]}
+DEAD_SERVER = {'alive_fighting': 0, 'caster_alive_dead': 0, 'combat_dead': 0, 'cast_failure_dead': 0, 'alive_dead': 1}
+
+
+@unittest.skipUnless(DBC_DIR.is_dir(), f'server DBC set not found at {DBC_DIR}')
+class PeacefulResurrectDeadCasterTests(unittest.TestCase):
+    def setUp(self):
+        self.scenario, expectations = behaviour_scenario(load_class_file(22), DEAD_ENTRY)
+        self.dead = next(expectation for expectation in expectations if expectation.model['claim'] == 'dead')
+
+    def judged(self, **changes):
+        values = {f'807949 peaceful_resurrect peaceful {name}': float(value)
+                  for name, value in {**DEAD_SERVER, **changes}.items()}
+        return judge_behaviour(base_verdict(self.dead), FakeRun(values), self.dead)
+
+    def test_the_caster_dies_after_the_fight_and_casts_while_dead(self):
+        run.validate(self.scenario)
+        steps = self.scenario['steps']
+        casts = [index for index, step in enumerate(steps) if step['action'] == 'cast' and step['spell'] == 807949]
+        deaths = [(index, step['actor']) for index, step in enumerate(steps) if step['action'] == 'die']
+        self.assertEqual(len(casts), 3)
+        self.assertEqual([actor for _, actor in deaths], [ALLY, ALLY, CASTER])
+        self.assertLess(deaths[-1][0], casts[-1])
+        self.assertEqual(steps[-1]['label'], '807949 peaceful_resurrect peaceful alive_dead')
+        self.assertEqual(self.dead.label, '807949 behaviour_cast_combat peaceful dead')
+        self.assertIn('casts the same spell while dead', self.scenario['contract'])
+
+    def test_the_dead_cast_passes_and_a_refused_one_alerts(self):
+        self.assertEqual(self.judged().status, 'ok')
+        self.assertEqual(self.judged(cast_failure_dead=23, alive_dead=0).status, 'alert')
+
+    def test_an_ally_the_in_combat_cast_raised_alerts_the_dead_claim(self):
+        raised = self.judged(alive_fighting=1)
+        self.assertEqual(raised.status, 'alert')
+        self.assertIn('alive_fighting', raised.explanation)
+        self.assertEqual(self.judged(alive_fighting=0).status, 'ok')
+        self.assertIn('alive_fighting', self.dead.model['readings'])
+
+    def test_a_caster_still_alive_or_fighting_is_unmeasured(self):
+        self.assertEqual(self.judged(caster_alive_dead=1).status, 'unmeasured')
+        self.assertEqual(self.judged(combat_dead=1).status, 'unmeasured')
+
+    def test_a_spell_without_the_cast_while_dead_attribute_is_refused(self):
+        entry = {**DEAD_ENTRY, 'spell': 803578, 'quote': 'Restores a dead ally to life with $s1 health',
+                 'claims': [{'claim': 'refusal', 'quote': 'Cannot be cast when in combat.'},
+                            {'claim': 'dead', 'quote': 'Cannot be cast when in combat.'}]}
+        with self.assertRaises(ValueError):
+            behaviour_scenario(load_class_file(22), entry)
+
+    def test_without_the_dead_claim_no_dead_arm_is_added(self):
+        plain = {**DEAD_ENTRY, 'claims': DEAD_ENTRY['claims'][:1]}
+        scenario, _ = behaviour_scenario(load_class_file(22), plain)
+        self.assertEqual([step['actor'] for step in scenario['steps'] if step['action'] == 'die'], [ALLY, ALLY])
+        self.assertEqual(scenario['steps'], self.scenario['steps'][:len(scenario['steps'])])
+        self.assertNotIn('while dead', scenario['contract'])

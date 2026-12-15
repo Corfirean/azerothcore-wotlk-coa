@@ -126,6 +126,24 @@ namespace
                 info->Dispel = DISPEL_MAGIC;
         }
     };
+
+    class coa_soggoth_herald_big_casts : public GlobalScript
+    {
+    public:
+        coa_soggoth_herald_big_casts() : GlobalScript("coa_soggoth_herald_big_casts",
+            {GLOBALHOOK_ON_LOAD_SPELL_CUSTOM_ATTR}) { }
+
+        void OnLoadSpellCustomAttr(SpellInfo* info) override
+        {
+            if (info->Id == 2119373 || info->Id == 2119384)
+                info->InterruptFlags &= ~SPELL_INTERRUPT_FLAG_INTERRUPT;
+            else if (info->Id == 2119361 || info->Id == 2119371 || info->Id == 2119381 || info->Id == 254454)
+            {
+                info->InterruptFlags |= SPELL_INTERRUPT_FLAG_INTERRUPT;
+                info->ChannelInterruptFlags |= CHANNEL_INTERRUPT_FLAG_INTERRUPT;
+            }
+        }
+    };
 }
 
 void AddCoaSpellFixScripts()
@@ -135,4 +153,5 @@ void AddCoaSpellFixScripts()
     new coa_spectral_bomb_interrupt();
     new coa_mandokir_unavoidable_strikes();
     new coa_kaldros_dispellable_debuff();
+    new coa_soggoth_herald_big_casts();
 }

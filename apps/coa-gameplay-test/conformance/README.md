@@ -70,6 +70,17 @@ record, relative paths resolved against the map's folder:
 {"templar/all": "records/templar-all", "templar/stack": "records/templar-stack"}
 ```
 
+The shared map for every finished class is `records.json` of
+[coa-conformance-records](https://github.com/Conquest-of-AzerothCore/coa-conformance-records) (ADR 1632); clone it,
+pull it before a rerun and pass `--records <clone>/records.json`.
+
+The map and the checkout can list different finished generations. A key the checkout does not list yet (a class
+finished after the checkout's base) makes every rerun refuse with `records name no finished generation`, even with
+`--class`: merge `origin/main` into the branch, or use the records commit from before that generation was added
+(`git -C <clone> log --oneline -- records.json` shows the commit that added each one; `git -C <clone> worktree add
+<dir> <commit>^` checks out its parent) and pass that `records.json`. A finished generation the map lacks reports
+`no_record` in a long rerun, and `--short` refuses it unless `--class` leaves it out.
+
 Every key must name a finished generation and every directory must hold `verdicts.json`; otherwise the command
 refuses before generating anything.
 
@@ -99,11 +110,10 @@ is written on a stop or an interrupt once generation starts; a refusal before th
 ## Short rerun
 
 A short rerun runs the same generated scenarios with about 1,500 trials per screened rate family, more for proc
-families stating less than 15%, instead of the long form's thousands (ADR 1438). `rerun --short` is a regression
-screen, never a count of record. Until the owner switches 14.5 (`docs/coa/class-conformance.md`; ADR 1438, owner
-question O-1), the printed long command is the one the rule asks for, and `--short` does not replace it.
-`--class N --short` screens one class. `short.py` plans it from a generated manifest, `screen.py` judges it, and
-`rerun --short` runs it:
+families stating less than 15%, instead of the long form's thousands (ADR 1438). `rerun --short` is the per-PR
+regression screen for Tier 2 cross-class changes under Rule 14.5 (`docs/coa/class-conformance.md`, ADR 1705), but is
+never a count of record (class-end runs still use the long form for that class). `--class N --short` screens one class.
+`short.py` plans it from a generated manifest, `screen.py` judges it, and `rerun --short` runs it:
 
 ```sh
 python3 -B conformance.py rerun --short --records FILE [--class N]... [--generated DIR] [--out DIR] \
@@ -359,13 +369,17 @@ Tool tests read frozen class files from `fixtures/classes/` (`profile.load_fixtu
 `test_compare.fixture_generate`), not the live files under `classes/`, so a class author's edit does not change a
 tool test (ADR 0580). Only the tests named `test_cross_class_guard_*` read every live class file on purpose. The
 Necromancer fixtures (`necromancer.json`, `necromancer_clauses.json`) were frozen after the ADR citation rewrite
-(ADR 0583).
+(ADR 0583). When a pending SQL file streams a new text for a spell of a fixture class, that spell's fixture rows
+follow it in the same commit (ADR 1706).
 
 The finished classes (Witch Doctor, Felsworn, Witch Hunter, Knight of Xoroth, Templar, Ranger, Necromancer, Cultist,
-Starcaller, Sun Cleric, Primalist, Reaper) keep the SHA-256 of every generated file in `snapshots/<class>.json`
+Starcaller, Sun Cleric, Primalist, Reaper, Runemaster, Stormbringer) keep the SHA-256 of every generated file in
+`snapshots/<class>.json`
 (ADR 0590). The `conformance` suite runs `snapshots.py check --class N` for each: it regenerates the class and names
 the files that differ. It needs the DBC set, so GitHub CI skips it and the local source stage is the guard; run it
 before every PR. When a difference is intended, `python -B snapshots.py write --class N` and commit the digest file
-with the change. A change to a shared engine file (`Unit.cpp`, `Spell.cpp`, ...) does not change the digests; the
-source stage then prints the one `conformance.py rerun` command for every finished class (ADR 0591, ADR 1437). A
-changed file of a finished class, or a shared CoA file, prints an advisory rerun the same way (ADR 1439).
+with the change. A change to a shared engine file (`Unit.cpp`, `Spell.cpp`, ...) or a shared CoA file does not change
+the digests; the source stage then prints `conformance.py rerun --short` for strict-necessity triage, where Tier 2
+combat changes affecting more than four finished classes require the cross-class short screen (ADR 0591, ADR 1437,
+ADR 1439, ADR 1705). A changed file owned by a finished class prints an advisory `--class N --short` rerun (ADR 1439,
+ADR 1705).

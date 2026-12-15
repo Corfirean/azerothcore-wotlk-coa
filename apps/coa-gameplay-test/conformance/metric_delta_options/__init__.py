@@ -58,6 +58,15 @@ def option_attack_phase_steps(spec, after: bool) -> list[dict]:
             for step in module.attack_phase_steps(spec, present[module.NAME], after)]
 
 
+def option_swing_steps(spec, records, swing_ms: int, after: bool) -> list[dict] | None:
+    present = dict(spec.options)
+    blocks = [module.swing_steps(spec, present[module.NAME], records, swing_ms, after) for module in option_modules()
+              if module.NAME in present and hasattr(module, 'swing_steps')]
+    if len(blocks) > 1:
+        raise ValueError(f'{spec.spell} sets more than one option that replaces its attack_swings swings')
+    return blocks[0] if blocks else None
+
+
 def option_model(spec) -> dict:
     present = dict(spec.options)
     return {key: value for module in option_modules() if module.NAME in present and hasattr(module, 'model')
@@ -76,10 +85,21 @@ def option_setup_cast_target(spec, index: int) -> str | None:
                  if module.NAME in present and hasattr(module, 'setup_cast_target')), None)
 
 
+def option_trigger_cast(spec, step: dict) -> dict:
+    present = dict(spec.options)
+    for module in option_modules():
+        if module.NAME in present and hasattr(module, 'trigger_cast'):
+            step = module.trigger_cast(spec, present[module.NAME], step)
+    return step
+
+
 def option_after_trigger_steps(spec, after: bool) -> list[dict]:
     present = dict(spec.options)
-    return [step for module in option_modules() if module.NAME in present and hasattr(module, 'after_trigger_steps')
-            for step in module.after_trigger_steps(spec, present[module.NAME], after)]
+    modules = [module for module in option_modules()
+               if module.NAME in present and hasattr(module, 'after_trigger_steps')]
+    modules.sort(key=lambda module: not (hasattr(module, 'after_trigger_first')
+                                         and module.after_trigger_first(present[module.NAME])))
+    return [step for module in modules for step in module.after_trigger_steps(spec, present[module.NAME], after)]
 
 
 def option_verdict(verdict, run, model: dict):

@@ -15,6 +15,7 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "AscensionMergedAuraIcons.h"
 #include "Chat.h"
 #include "DatabaseEnv.h"
 #include "Group.h"
@@ -900,6 +901,9 @@ void WorldSession::BuildPartyMemberStatsChangedPacket(Player* player, WorldPacke
             if (auramask & (uint64(1) << i))
             {
                 AuraApplication const* aurApp = player->GetVisibleAura(i);
+                // CoA: auras that share one buff icon are listed once.
+                if (aurApp && Ascension::MergedAuraIcons::Resolve(*aurApp).hidden)
+                    aurApp = nullptr;
                 *data << uint32(aurApp ? aurApp->GetBase()->GetId() : 0);
                 *data << uint8(1);
             }
@@ -1082,6 +1086,9 @@ void WorldSession::HandleRequestPartyMemberStatsOpcode(WorldPacket& recvData)
     {
         if (AuraApplication const* aurApp = player->GetVisibleAura(i))
         {
+            if (Ascension::MergedAuraIcons::Resolve(*aurApp).hidden)
+                continue;
+
             auraMask |= uint64(1) << i;
             data << uint32(aurApp->GetBase()->GetId());
             data << uint8(aurApp->GetFlags());
