@@ -6,7 +6,7 @@
   "clVersion": "19.44.35230.0",
   "linux": {
     "image": "ghcr.io/corfirean/coa-plugin-builder",
-    "digest": "",
+    "digest": "sha256:e7ea8dd969f1ebc3ee4becf9eb6224cdd8ea85548a48c2c63fad4f4c1670996a",
     "compiler": "Clang-21.1.8",
     "base": "ubuntu:26.04@sha256:f144425ff09be612d6d9ad965196e9cdc23dae1f42110a8a11a3e9a8198759f7",
     "dockerfile": "Corfirean/coa-server-build docker/Dockerfile.plugin-builder"
