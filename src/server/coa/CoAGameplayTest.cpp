@@ -9630,6 +9630,7 @@ private:
             record.put("cast_result", uint32(player->CastSpell(target, spell, TRIGGERED_FULL_MASK)));
             return;
         }
+        bool actionHandled = true;
         if (action == "set_moving")
         {
             std::string const direction = step.get<std::string>("flag", "forward");
@@ -10072,7 +10073,14 @@ private:
             if (sScriptMgr->CanPacketReceive(player->GetSession(), packet))
                 player->GetSession()->HandleGameObjectUseOpcode(packet);
         }
-        else if (action == "voidportal")
+        else
+            actionHandled = false;
+
+        if (actionHandled)
+            return;
+
+        actionHandled = true;
+        if (action == "voidportal")
         {
             std::string op = step.get<std::string>("op");
             if (op == "force")
@@ -10634,7 +10642,13 @@ private:
             player->ModifyMoney(copper);
             Require(player->GetMoney() >= uint32(copper), "Money fixture failed");
         }
-        else if (action == "grant_resource")
+        else
+            actionHandled = false;
+
+        if (actionHandled)
+            return;
+
+        if (action == "grant_resource")
         {
             int32 amount = int32(step.get<int32>("amount", 1));
             Require(HandleAscensionReaperResource(player, spell, amount),
