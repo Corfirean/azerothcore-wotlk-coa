@@ -105,6 +105,7 @@
     "crows-cache-mercenary-wall-12720": "Starts the process-global Crow's Cache event, whose next start removes an unclaimed chest of another running case",
     "crows-cache-carrier-cannot-hide-12720": "Starts the process-global Crow's Cache event, whose next start removes an unclaimed chest of another running case",
     "crows-cache-carrier-drops-12720": "Starts the process-global Crow's Cache event, whose next start removes an unclaimed chest of another running case",
+    "crows-cache-carrier-travel-forms-15806": "Starts the process-global Crow's Cache event, whose next start removes an unclaimed chest of another running case",
     "challenges-cache-toctou": "Toggles process-global challenge cache guards and hooks (.coa cachetoctou) shared by other challenge cases",
     "ctf-akhen-city-ruins-flag-capture": "Enables the process-global CTF battleground 836 (.ctfbattleground) and uses set_phase 1 inside the battleground",
     "ctf-akhen-city-ruins-collision-walls": "Enables the process-global CTF battleground 836 (.ctfbattleground) and uses set_phase 1 inside the battleground",
@@ -157,6 +158,8 @@
     "greench-wave-melee": "Changes the process-global Greench melee tuning",
     "greench-wave-melee-damage-taken": "Changes the process-global Greench melee tuning",
     "greench-blizzard-damage": "Changes the process-global Greench tuning and drives the one active Greench through .greench console commands",
+    "greench-blizzard-overlap": "Changes the process-global Greench tuning and drives the one active Greench through .greench console commands",
+    "greench-heart-shrink-damage": "Changes the process-global Greench spell damage tuning",
     "pvp-callboard-arena-participation": "Uses the shared rated 2v2 solo queue and changes the arena season state",
     "pvp-callboard-rated-offer-gate": "Sets the process-global arena season state that gates rated arena queues and quests"
   }

@@ -117,7 +117,7 @@ METRICS = TIMELINE_METRICS | EVENT_TIME_METRICS | SPELL_DAMAGE_METRICS | SPELL_H
     'creature_query_rank', 'creature_query_quest_item', 'quest_level', 'quest_xp',
     'quest_log_sent_level', 'quest_log_sent_level_count', 'quest_log_sent_xp', 'quest_offer_sent_xp', 'quest_query_scaled', 'quest_query_reward_choice',
     'quest_query_text_contains', 'quest_query_type',
-    'health', 'health_pct', 'max_health', 'creature_type', 'respawn_remaining', 'power', 'max_power', 'alive', 'combat', 'can_attack', 'reaction_to', 'victim', 'unit_target', 'has_redirects', 'casting', 'level',
+    'health', 'health_pct', 'max_health', 'creature_type', 'respawn_remaining', 'power', 'max_power', 'alive', 'lootable', 'combat', 'can_attack', 'reaction_to', 'victim', 'unit_target', 'has_redirects', 'casting', 'level',
     'aura', 'aura_stacks', 'aura_charges', 'aura_duration_ms', 'aura_amount', 'aura_positive', 'aura_visible',
     'aura_seen_icons', 'aura_seen_count', 'aura_seen_group_icons',
     'carried_aura_count', 'applied_aura_count',
@@ -184,7 +184,7 @@ METRICS = TIMELINE_METRICS | EVENT_TIME_METRICS | SPELL_DAMAGE_METRICS | SPELL_H
     'cast_speed_multiplier', 'spell_crit_chance', 'spell_power_cost', 'skill_line_for_spell', 'spell_damage_done', 'melee_damage_done',
     'who_count', 'who_class', 'friend_status', 'friend_area', 'friend_notices',
     'player_name', 'name_lookup', 'loot_count', 'loot_entry', 'loot_received',
-    'loot_offered_item_count', 'loot_unlooted_count', 'loot_source_entry', 'fishing_event_armed',
+    'loot_offered_item_count', 'loot_unlooted_count', 'loot_source_entry', 'skinning_loot_chance', 'fishing_event_armed',
     'fishing_event_misses', 'corpse_loot_template', 'corpse_loot_min_gold', 'corpse_loot_max_gold',
     'loot_gold', 'loot_bloodforged', 'loot_required_level', 'loot_item_level', 'loot_base_entry', 'loot_item_armor',
     'carried_item_level', 'carried_item_required_level', 'carried_item_armor', 'carried_item_scaling_level',
@@ -216,7 +216,7 @@ METRICS = TIMELINE_METRICS | EVENT_TIME_METRICS | SPELL_DAMAGE_METRICS | SPELL_H
     'attack_timer_ms',
     'attack_time_ms', 'pet_attack_time_ms', 'run_speed_rate', 'flight_speed_rate', 'display_id', 'target_entry', 'mount_display_id',
     'display_of_creature',
-    'vehicle_base_entry', 'can_fly',
+    'vehicle_base_entry', 'vehicle_passengers', 'can_fly',
     'aura_amplitude_ms', 'melee_crit_chance', 'melee_crit_chance_refreshed', 'dodge_chance', 'parry_chance',
     'expertise', 'combat_rating',
     'spell_modifier', 'spell_cast_time_ms', 'client_cast_time_ms', 'client_attributes', 'client_spell_targets', 'spell_start_unit_target', 'spell_max_range', 'spell_ignores_los', 'spell_max_stacks', 'spell_healing_done',
@@ -237,10 +237,10 @@ METRICS = TIMELINE_METRICS | EVENT_TIME_METRICS | SPELL_DAMAGE_METRICS | SPELL_H
     'spell_damage_with_resist_total',
     'spell_resist_chance', 'spell_uses_armor',
     'spell_heal_absorb_total',
-    'equipped_item', 'visible_item',
+    'equipped_item', 'visible_item', 'equip_result',
     'pet_aura_amount', 'pet_aura_amplitude_ms', 'pet_max_health', 'pet_stat', 'pet_health', 'pet_attack_power',
     'pet_melee_swings', 'pet_melee_crits', 'pet_melee_glancing', 'pet_melee_plain_count', 'pet_melee_plain_damage',
-    'pet_melee_damage', 'pet_melee_hits', 'pet_melee_blocked',
+    'pet_melee_damage', 'pet_melee_hits', 'pet_melee_blocked', 'pet_melee_crit_damage',
     'owned_creature_damage_total', 'owned_creature_damage_count', 'owned_creature_attack_count',
     'owned_creature_avoided_count',
     'owned_creature_heal_count', 'owned_creature_heal_total', 'owned_creature_effective_heal_total',
@@ -298,11 +298,11 @@ PLAYER_STAT_METRICS = SPELL_DAMAGE_METRICS | SPELL_HEAL_METRICS | {
     'spell_damage_with_resist_total',
     'spell_resist_chance', 'spell_uses_armor',
     'spell_heal_absorb_total',
-    'equipped_item', 'visible_item',
+    'equipped_item', 'visible_item', 'equip_result',
     'pet_aura_amount', 'pet_aura_amplitude_ms', 'pet_aura_duration_ms', 'pet_max_health', 'pet_stat', 'pet_health',
     'pet_attack_power',
     'pet_melee_swings', 'pet_melee_crits', 'pet_melee_glancing', 'pet_melee_plain_count', 'pet_melee_plain_damage',
-    'pet_melee_damage', 'pet_melee_hits', 'pet_melee_blocked',
+    'pet_melee_damage', 'pet_melee_hits', 'pet_melee_blocked', 'pet_melee_crit_damage',
     'owned_creature_damage_total', 'owned_creature_damage_count', 'owned_creature_attack_count',
     'owned_creature_avoided_count',
     'owned_creature_heal_count', 'owned_creature_heal_total', 'owned_creature_effective_heal_total',
@@ -432,7 +432,7 @@ ACTIONS = {
     'gossip_select': ({'actor', 'option'}, {'actor', 'option', 'code', 'code_actor'}),
     'who': ({'actor'}, {'actor', 'target', 'race_mask', 'class_mask'}),
     'open_item': ({'actor', 'item'}, {'actor', 'item'}),
-    'collect_loot': ({'actor'}, {'actor', 'all'}),
+    'collect_loot': ({'actor'}, {'actor', 'all', 'target'}),
     'close_loot': ({'actor'}, {'actor'}),
     'set_money': ({'actor', 'value'}, {'actor', 'value'}),
     'set_honor': ({'actor', 'value'}, {'actor', 'value'}),
@@ -455,7 +455,7 @@ ACTIONS = {
     'loot_slot': ({'actor'}, {'actor', 'slot', 'item'}),
     'loot_money': ({'actor'}, {'actor'}),
     'loot_roll': ({'actor', 'item', 'vote'}, {'actor', 'item', 'vote'}),
-    'start_group_loot': ({'actor', 'target', 'item'}, {'actor', 'target', 'item'}),
+    'start_group_loot': ({'actor', 'target', 'item'}, {'actor', 'target', 'item', 'money'}),
     'master_loot_give': ({'actor', 'item', 'target'}, {'actor', 'item', 'target'}),
     'send_mail': ({'actor', 'target'}, {'actor', 'target'}),
     'prepare_quest': ({'actor', 'quest'}, {'actor', 'quest', 'complete'}),
@@ -1130,6 +1130,8 @@ def validate(scenario, clock=REAL_CLOCK):
             number(step['dx'], f'{where}.dx', -100, 100)
             if 'dy' in step:
                 number(step['dy'], f'{where}.dy', -100, 100)
+        if action == 'start_group_loot' and 'money' in step:
+            number(step['money'], f'{where}.money', 0, 2**32 - 1, True)
         if action == 'set_item_random_property' or (action == 'add_item' and 'property' in step):
             number(step['item'], f'{where}.item', 1, 2**32 - 1, True)
             number(step['property'], f'{where}.property', -(2**31), 2**31 - 1, True)
@@ -1174,6 +1176,9 @@ def validate(scenario, clock=REAL_CLOCK):
                 require(step['radius'] > 0, f'{where}: radius must be positive')
             if action == 'attack_nearby' and 'all' in step:
                 require(type(step['all']) is bool, f'{where}: all must be boolean')
+        if action == 'collect_loot' and 'target' in step:
+            require(step.get('all') is True and step['target'] in actor_ids - player_ids,
+                    f'{where}: collecting corpse loot requires all and a creature target')
         if action == 'collect_loot' and 'all' in step:
             require(type(step['all']) is bool, f'{where}: all must be a boolean')
         if action == 'lfg_join':
@@ -1464,9 +1469,11 @@ def validate(scenario, clock=REAL_CLOCK):
                 require(type(step['creator_only']) is bool, f'{where}: creator_only must be boolean')
             if metric == 'owned_creature_count' and 'target' in step:
                 require(step['target'] in actor_ids, f'{where}: owned creature victim target must be a scenario unit')
-            if metric in {'equipped_item', 'visible_item'}:
+            if metric in {'equipped_item', 'visible_item', 'equip_result'}:
                 require(step['actor'] in player_ids, f'{where}: equipment metric needs a player')
                 number(step.get('slot'), f'{where}.slot', 0, 18, True)
+            if metric == 'equip_result':
+                number(step.get('item'), f'{where}.item', 1, 2**31 - 1, True)
             if metric in {'known_entry_rank', 'owned_creature_spell_proc_count', 'owned_creature_summon_count',
                           'owned_creature_spell_cast_count', 'owned_creature_total_cast_count'}:
                 require(step['actor'] in player_ids, f'{where}: metric needs a player')
@@ -1836,6 +1843,9 @@ def validate(scenario, clock=REAL_CLOCK):
                           'carried_item_scaling_level', 'carried_item_stat', 'loot_offered_item_count',
                           'forced_loot_count', 'bank_item_count'}:
                 require('item' in step, f'{where}: metric needs item')
+            if metric == 'skinning_loot_chance':
+                number(step.get('entry'), f'{where}.entry', 1, 2**32 - 1, True)
+                number(step.get('item'), f'{where}.item', 1, 2**32 - 1, True)
             if metric == 'bank_item_count':
                 require(step['actor'] in player_ids, f'{where}: bank_item_count needs a player')
             if metric == 'item_count':
@@ -2006,6 +2016,12 @@ def validate(scenario, clock=REAL_CLOCK):
             if metric == 'item_loot_item_rate':
                 require('entry' in step and ('item' in step or 'items' in step),
                         f'{where}: metric needs an item loot entry and an item or items')
+                if 'items' in step:
+                    require('item' not in step, f'{where}: give item or items, not both')
+                    require(isinstance(step['items'], list) and step['items'],
+                            f'{where}.items must be a non-empty list of item entries')
+                    for index, item in enumerate(step['items']):
+                        number(item, f'{where}.items[{index}]', 1, 2**32 - 1, True)
             if 'in_container' in step:
                 require(metric == 'item_loot_item_rate', f'{where}: in_container only applies to item loot rates')
                 require(type(step['in_container']) is bool, f'{where}.in_container must be a boolean')
@@ -2138,7 +2154,7 @@ def validate(scenario, clock=REAL_CLOCK):
                           'who_count', 'who_class', 'friend_status', 'friend_area', 'friend_notices',
                           'loot_count', 'loot_entry', 'loot_required_level', 'loot_item_level', 'loot_received',
                           'loot_offered_item_count', 'loot_unlooted_count', 'loot_source_entry',
-                          'corpse_loot_template', 'corpse_loot_min_gold', 'corpse_loot_max_gold',
+                          'corpse_loot_template', 'corpse_loot_min_gold', 'corpse_loot_max_gold', 'skinning_loot_chance',
                           'fishing_event_armed', 'fishing_event_misses',
                           'quest_rewarded', 'has_achievement', 'achievement_criteria_progress',
                           'loot_base_entry', 'loot_item_armor',

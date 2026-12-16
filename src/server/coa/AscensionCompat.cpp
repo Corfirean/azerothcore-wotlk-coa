@@ -3546,6 +3546,8 @@ public:
 
     if (Pet* pet = player->GetPet())
       player->RemovePet(pet, PET_SAVE_NOT_IN_SLOT);
+    player->UnsummonAllTotems();
+    player->RemoveAllControlled();
 
     Player::ActionButtonsBatchScope actionBarBatch(player);
     player->ClearDeferredActionButtons(true);
@@ -7078,7 +7080,8 @@ private:
       row.Values[SPELL_WIRE_SLOT(SPELL_CATEGORY_FIELD)] = 0;
       row.Values[SPELL_WIRE_SLOT(SPELL_CATEGORY_RECOVERY_TIME_FIELD)] = 0;
     }
-    if (info->Id == 520292 || info->Id == 520857)
+    if (info->Id == 520292 || info->Id == 520857 ||
+        (info->SpellFamilyName == 27 && info->Id >= 806437 && info->Id <= 806443))
     {
       row.Values[SPELL_WIRE_SLOT(SPELL_CATEGORY_FIELD)] = info->GetCategory();
       row.Values[SPELL_WIRE_SLOT(SPELL_RECOVERY_TIME_FIELD)] = info->RecoveryTime;
@@ -11268,7 +11271,7 @@ public:
 
   ChatCommandTable GetCommands() const override {
     static ChatCommandTable spellChargesCommandTable = {
-        {"reset", HandleSpellChargesResetCommand, SEC_PLAYER, Console::No},
+        {"reset", HandleSpellChargesResetCommand, SEC_GAMEMASTER, Console::No},
         {"resync", HandleSpellChargesResyncCommand, SEC_PLAYER, Console::No}};
 
     static ChatCommandTable commandTable = {

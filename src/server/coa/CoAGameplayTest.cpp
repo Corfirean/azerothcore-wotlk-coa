@@ -103,6 +103,7 @@
 #include "UpdateFields.h"
 #include "VMapFactory.h"
 #include "VMapMgr2.h"
+#include "Vehicle.h"
 #include "World.h"
 #include "WorldPacket.h"
 #include "WorldSession.h"
@@ -1575,6 +1576,7 @@ struct MeleeOutcomes
     uint32 plain = 0;
     uint32 blocked = 0;
     uint64 plainDamage = 0;
+    uint64 critDamage = 0;
     uint64 damage = 0;
     uint32 attackerEntry = 0;
     uint32 avoided = 0;
@@ -2498,7 +2500,10 @@ void ObservePacket(Actor& actor, WorldPacket const& packet)
             ++outcome.avoided;
         outcome.damage += damage;
         if (hitInfo & HITINFO_CRITICALHIT)
+        {
             ++outcome.crits;
+            outcome.critDamage += damage;
+        }
         else if (hitInfo & HITINFO_GLANCING)
             ++outcome.glancing;
         else if (damage)
@@ -4563,6 +4568,18 @@ private:
             Unit const* base = unit->GetVehicleBase();
             return base ? base->GetEntry() : 0;
         }
+        if (metric == "vehicle_passengers")
+        {
+            Vehicle const* vehicle = unit->GetVehicleKit();
+            if (!vehicle)
+                return 0;
+            auto const target = step.get_optional<std::string>("target");
+            ObjectGuid const wanted = target ? GetUnit(*target)->GetGUID() : ObjectGuid::Empty;
+            return double(std::ranges::count_if(vehicle->Seats, [&](auto const& seat)
+            {
+                return !seat.second.IsEmpty() && (!target || seat.second.Passenger.Guid == wanted);
+            }));
+        }
         if (metric == "can_fly")
             return unit->CanFly();
         if (metric == "unit_scale")
@@ -4590,6 +4607,8 @@ private:
         }
         if (metric == "alive")
             return unit->IsAlive();
+        if (metric == "lootable")
+            return unit->HasDynamicFlag(UNIT_DYNFLAG_LOOTABLE);
         if (metric == "map_id")
             return unit->GetMapId();
         if (metric == "spell_power_cost")
@@ -5619,6 +5638,24 @@ private:
                 return 0;
             return std::next(options.begin(), index)->second.Message == step.get<std::string>("text");
         }
+        if (metric == "skinning_loot_chance")
+        {
+            LootTemplate const* skinning = LootTemplates_Skinning.GetLootFor(step.get<uint32>("entry"));
+            if (!skinning)
+                return -1;
+            std::vector<LootStoreItem const*> rows;
+            skinning->CollectItems(rows, 0, LOOT_MODE_DEFAULT);
+            uint32 const item = step.get<uint32>("item");
+            double chance = -1;
+            for (LootStoreItem const* row : rows)
+                if (row->itemid == item)
+                {
+                    if (chance >= 0)
+                        return -1;
+                    chance = row->chance;
+                }
+            return chance;
+        }
         if (metric == "loot_received")
             return _actors.at(step.get<std::string>("actor")).lootReceived;
         if (metric == "loot_source_entry")
@@ -6355,7 +6392,7 @@ private:
         }
         if (metric == "pet_melee_swings" || metric == "pet_melee_crits" || metric == "pet_melee_glancing" ||
             metric == "pet_melee_plain_count" || metric == "pet_melee_plain_damage" || metric == "pet_melee_damage" ||
-            metric == "pet_melee_hits" || metric == "pet_melee_blocked")
+            metric == "pet_melee_hits" || metric == "pet_melee_blocked" || metric == "pet_melee_crit_damage")
         {
             Require(unit->IsPlayer(), "Pet melee query needs a player");
             Actor const& actor = _actors.at(step.get<std::string>("actor"));
@@ -6372,6 +6409,7 @@ private:
                     sum.plain += outcome.plain;
                     sum.blocked += outcome.blocked;
                     sum.plainDamage += outcome.plainDamage;
+                    sum.critDamage += outcome.critDamage;
                     sum.damage += outcome.damage;
                 }
             if (metric == "pet_melee_swings")
@@ -6388,6 +6426,8 @@ private:
                 return sum.crits + sum.glancing + sum.plain;
             if (metric == "pet_melee_blocked")
                 return sum.blocked;
+            if (metric == "pet_melee_crit_damage")
+                return double(sum.critDamage);
             return double(sum.plainDamage);
         }
         if (metric == "melee_attack_count" || metric == "melee_damage_count" ||
@@ -7044,12 +7084,16 @@ private:
         if (metric == "dynamic_object_count")
         {
             Require(sSpellMgr->GetSpellInfo(spell) != nullptr, "Unknown ground-effect spell");
+            Unit const* owner = player;
+            if (auto caster = step.get_optional<std::string>("caster"))
+                owner = GetUnit(*caster);
+            ObjectGuid const ownerGuid = owner->GetGUID();
             std::list<WorldObject*> objects;
-            auto check = [player, spell](WorldObject* object)
+            auto check = [ownerGuid, spell](WorldObject* object)
             {
                 DynamicObject const* ground = object->ToDynObject();
                 return ground && ground->IsInWorld() && ground->GetSpellId() == spell &&
-                    ground->GetCasterGUID() == player->GetGUID();
+                    ground->GetCasterGUID() == ownerGuid;
             };
             Acore::WorldObjectListSearcher<decltype(check)> search(player, objects, check,
                 GRID_MAP_TYPE_MASK_DYNAMICOBJECT);
@@ -7706,6 +7750,15 @@ private:
             Require(slot < EQUIPMENT_SLOT_END, "Equipment observation needs a slot from 0 through 18");
             Item const* item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, uint8(slot));
             return item ? item->GetEntry() : 0;
+        }
+        if (metric == "equip_result")
+        {
+            uint32 slot = step.get<uint32>("slot");
+            Require(slot < EQUIPMENT_SLOT_END, "Equipment observation needs a slot from 0 through 18");
+            Item* item = player->GetItemByEntry(step.get<uint32>("item"));
+            Require(item != nullptr, "Equip result observation requires a carried item");
+            uint16 destination = 0;
+            return double(player->CanEquipItem(uint8(slot), destination, item, true));
         }
         if (metric == "vanity_owned")
             return AscensionVanityOwnership::OwnsItem(player, step.get<uint32>("item")) ? 1.0 : 0.0;
@@ -10232,6 +10285,8 @@ private:
             creature->loot.clear();
             creature->loot.lootOwnerGUID = player->GetGUID();
             creature->loot.AddItem(LootStoreItem(entry, 0, 100.0f, false, LOOT_MODE_DEFAULT, 0, 1, 1));
+            creature->loot.gold = step.get<uint32>("money", 0);
+            creature->SetDynamicFlag(UNIT_DYNFLAG_LOOTABLE);
             group->GroupLoot(&creature->loot, creature);
         }
         else if (action == "send_mail")
@@ -10265,48 +10320,52 @@ private:
         }
         else if (action == "collect_loot")
         {
-            Item* container = player->GetItemByGuid(player->GetLootGUID());
-            Require(container && !container->loot.items.empty(), "No open item loot");
+            ObjectGuid const guid = player->GetLootGUID();
+            Item* container = player->GetItemByGuid(guid);
             if (step.get<bool>("all", false))
             {
+                Loot* window = container ? &container->loot : nullptr;
+                Creature* corpse = nullptr;
+                if (auto target = step.get_optional<std::string>("target"))
+                {
+                    corpse = GetUnit(*target)->ToCreature();
+                    Require(corpse && !corpse->IsAlive(), "Loot target must be a creature corpse");
+                    Require(guid == corpse->GetGUID() || (!guid && corpse->loot.isLooted()),
+                        "Corpse loot is not open");
+                    window = &corpse->loot;
+                }
+                Require(window != nullptr, "No open loot");
                 uint32 collected = 0;
                 uint32 received = 0;
-                for (uint8 slot = 0; slot < container->loot.items.size(); ++slot)
+                for (uint32 slot = 0; slot < window->items.size(); ++slot)
                 {
-                    LootItem const& loot = container->loot.items[slot];
-                    bool looted = loot.is_looted;
-                    for (QuestItemMap const* map : { &container->loot.GetPlayerFFAItems(),
-                        &container->loot.GetPlayerNonQuestNonFFAConditionalItems() })
-                        if (auto own = map->find(player->GetGUID()); own != map->end())
-                            for (QuestItem const& item : *own->second)
-                                if (item.index == slot)
-                                    looted = item.is_looted;
-                    if (looted || !loot.count || !loot.AllowedForPlayer(player, container->GetGUID()))
+                    LootItem const* loot = window->LootItemInSlot(slot, player);
+                    if (!loot || !loot->count || !loot->AllowedForPlayer(player, guid))
                         continue;
-                    uint32 const entry = loot.itemid;
-                    uint32 const expected = loot.count;
+                    uint32 const entry = loot->itemid;
+                    uint32 const expected = loot->count;
                     ItemPosCountVec dest;
                     if (player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, entry, expected) ==
                         EQUIP_ERR_CANT_CARRY_MORE_OF_THIS)
                         continue;
                     uint32 const before = player->GetItemCount(entry);
                     WorldPacket request(CMSG_AUTOSTORE_LOOT_ITEM, 1);
-                    request << slot;
+                    request << uint8(slot);
                     player->GetSession()->HandleAutostoreLootItemOpcode(request);
                     Require(player->GetItemCount(entry) == before + expected, "Loot did not reach the player's inventory");
                     received += expected;
                     ++collected;
-                    container = player->GetItemByGuid(player->GetLootGUID());
-                    if (!container)
+                    if (player->GetLootGUID() != guid)
                         break;
                 }
-                Require(collected > 0, "No loot slot was available");
+                Require(corpse || collected > 0, "No loot slot was available");
                 _actors.at(id).lootReceived = received;
                 record.put("collected", collected);
                 record.put("received", received);
             }
             else
             {
+                Require(container && !container->loot.items.empty(), "No open item loot");
                 LootItem const& loot = container->loot.items.front();
                 Require(!loot.is_looted && loot.count, "First loot slot is unavailable");
                 uint32 entry = loot.itemid;
