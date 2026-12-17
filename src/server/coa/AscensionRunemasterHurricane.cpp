@@ -11,6 +11,7 @@
 #include "SpellScript.h"
 
 #include <algorithm>
+#include <bit>
 
 namespace
 {
@@ -35,6 +36,11 @@ struct WaterRune
 {
     SpellEffIndex Effect;
     uint32 Engraving;
+};
+
+enum HurricaneScriptKeys : uint32
+{
+    KEY_RING_BASE_ANGLE = 1
 };
 
 constexpr WaterRune WaterRunes[] = {{EFFECT_1, SPELL_WATER_ENGRAVING}, {EFFECT_2, SPELL_ICE_ENGRAVING}};
@@ -66,6 +72,16 @@ void ApplyWaterRunes(Unit* player, Unit* target)
                 nullptr, effect);
 }
 
+void RememberRingBaseAngle(Aura* aura, float angle)
+{
+    aura->SetScriptValue(KEY_RING_BASE_ANGLE, std::bit_cast<uint32>(angle));
+}
+
+float RingBaseAngle(Aura const* aura)
+{
+    return std::bit_cast<float>(uint32(aura->GetScriptValue(KEY_RING_BASE_ANGLE)));
+}
+
 bool StrikeHurricane(Unit* player, Aura* aura)
 {
     Unit* target = ObjectAccessor::GetUnit(*player, ObjectGuid(aura->GetScriptValue(aura->GetId())));
@@ -77,7 +93,7 @@ bool StrikeHurricane(Unit* player, Aura* aura)
     if (aura->GetId() == SPELL_RUNIC_HURRICANE && strikes >= HURRICANE_STRIKE_DIRECTIONS)
         return false;
     aura->SetScriptValue(SPELL_HURRICANE_HIT, strikes + 1);
-    float const angle = player->GetOrientation() +
+    float const angle = RingBaseAngle(aura) +
         float(strikes % HURRICANE_STRIKE_DIRECTIONS) * 2.0f * float(M_PI) / float(HURRICANE_STRIKE_DIRECTIONS);
     float x = target->GetPositionX() + std::cos(angle) * HURRICANE_STRIKE_DISTANCE;
     float y = target->GetPositionY() + std::sin(angle) * HURRICANE_STRIKE_DISTANCE;
@@ -87,9 +103,10 @@ bool StrikeHurricane(Unit* player, Aura* aura)
     {
         if (player->IsUnderWater())
             z = std::max(z, target->GetPositionZ());
-        player->NearTeleportTo(x, y, z, player->GetOrientation());
+        player->NearTeleportTo(x, y, z, Position(x, y, z).GetAbsoluteAngle(target));
     }
-    player->SetFacingToObject(target);
+    else
+        player->SetFacingToObject(target);
     player->CastSpell(target,
         aura->GetId() == SPELL_RUNIC_HURRICANE ? SPELL_RUNIC_HURRICANE_HIT : SPELL_HURRICANE_HIT, true);
     return true;
@@ -109,6 +126,7 @@ public:
         if (!aura || !target)
             return;
         aura->SetScriptValue(info->Id, target->GetGUID().GetRawValue());
+        RememberRingBaseAngle(aura, caster->GetOrientation());
         if (Aura* dodge = caster->AddAura(HurricaneDodge(info->Id), caster))
         {
             dodge->SetMaxDuration(-1);

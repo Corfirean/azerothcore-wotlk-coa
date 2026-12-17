@@ -615,6 +615,7 @@ assert stable maximums and final levels when testing damage coefficients.
 | `add_bank_item` | `actor`, `item`, optional `count` (default 1): store fixture items in the actor's bank (first free bank slot or bank bag). |
 | `fill_bags` | `actor`, optional `slots` (default 0): fill the bags with distinct non-stacking armor until that many free slots remain, so a scenario can prove what a full inventory does. Fails if the bags cannot be filled. |
 | `equip` | `actor`, `item`, `slot` (0..18 equipment, 19..22 bag slots): equip an owned item through the session handler. |
+| `auto_equip` | `actor`, `item`: right-click an owned, unequipped item (`CMSG_AUTOEQUIP_ITEM`), so the server picks the slot. A refusal does not fail the step: read `equipped_item` to see where the item went. |
 | `use_item` | `actor`, `item`, `spell`, optional `target`, `target_item` (an owned item entry, sent as the item target instead of a unit) and `destination`: normal item-use handler. |
 | `use_nearby_gameobject` | `actor`, `entry` or `entries` (a list, for an object whose entry is rolled), optional `owner` (a player id): native use request for the single gameobject of that entry (or of any listed entry) within 20 yards in the actor's phase; `owner` narrows the choice to the object that player owns, so one of several nearby objects can be clicked; `nearest: true` uses the matching object nearest to the actor instead of requiring a single one. |
 | `spell_click_nearby` | `actor`, `entry`: native `CMSG_SPELLCLICK` on the nearest living creature of that entry within 20 yards, as the client sends on right-clicking a spell-click creature. |
@@ -634,6 +635,7 @@ assert stable maximums and final levels when testing damage coefficients.
 | `give_xp` | `actor`, `amount` (1..2^31-1): grant experience through native `Player::GiveXP` without a victim, so XP hooks and level gates apply. |
 | `set_xp_enabled` | `actor`, boolean `enabled`: fixture the native XP-lock flag. |
 | `set_level` | `actor`, `value` (1..80): fixture level change through native `GiveLevel`, including level-change hooks. |
+| `complete_achievement` | Player `actor`, `achievement` (an Achievement.dbc id): complete it through native `Player::CompletedAchievement`, rewards and hooks included. `stored: true` only writes the stored row, as a character who earned it on an earlier build has, for a following `relog` to read. |
 | `set_reputation` | `actor`, `id`, `value` (-42000..42999): fixture absolute standing with faction `id` through native `ReputationMgr::SetOneFactionReputation`, without spillover; rank hooks and achievement criteria still run. |
 | `set_health`, `set_power` | `actor`, `value` within native maximums; `set_power` accepts `power` (default 0). Optional `pet: true` selects the player's current pet. |
 | `set_health_pct` | Player `actor`, `pct` (1..99) and exactly one of `entry` (nearest living creature within 100 yards) or `target` (creature fixture id): deals the missing health as direct damage from the actor through `Unit::DealDamage`, so damage-driven phase hooks fire. Refuses to raise health. Use `attack_nearby` with `kill: true` for an early exit through the normal death path. |
@@ -701,8 +703,9 @@ Metrics: `health`, `max_health`, `creature_type`, `power`, `max_power`, `alive`,
 `owned_creature_remaining_ms`, `charm_entry`, `charm_distance`, `charm_aura_stacks`, `owned_creature_sent_faction`,
 `controls_self`, `charmed`, `private_instance`, `dynamic_object`, `dynamic_object_count`,
 `dynamic_object_duration_ms`, `dynamic_object_height`, `dynamic_object_radius`, `dynamic_object_size`, `distance`,
+`target_facing_offset`,
 `spell_proc_count`, `spell_proc_chance`, `spell_proc_cooldown_ms`,
-`aura_proc_rate`, `spell_cast_count`, `temporary_spell_replacement`,
+`aura_proc_rate`, `aura_proc_pair_rate`, `spell_cast_count`, `temporary_spell_replacement`,
 `carried_aura_count` (how many of the `spells` list the unit carries, optionally only from `caster`; for an
 effect that picks one of several auras at random),
 `applied_aura_count` (how many aura applications the unit holds, any caster),
@@ -948,6 +951,8 @@ numeric `SpellCastResult` reasons. These diagnose a rejected submission; effect 
 `distance` requires `target` and measures the native two-dimensional distance, in yards, between the actor and
 that target. It reads position and nothing else, so displacement from a knockback, pull or teleport shows up as
 the difference between two observations; take a `snapshot` first and assert `relative_to` it. Height is excluded.
+`target_facing_offset` requires `target` and reads the angle, in degrees from 0 to 180, between the actor's
+facing and the direction to that target: 0 when the actor faces it, 90 at its side, 180 behind it.
 `position_x`, `position_y` and `position_z` read the unit's native coordinates on its current map, so a
 teleport's landing can be held to its destination with `min`/`max` bounds; pair them with `map_id`.
 `area_id` reads a player's current AreaTable area, the one area scripts and `OnPlayerUpdateArea` see, e.g. to
@@ -996,8 +1001,15 @@ the aura's full proc decision, database filters, conditions, script CheckProc an
 times (default 40000) on one synthetic event. It reports the percentage that would proc, without running the proc.
 The event deals 1000 damage, or 1000 effective healing with `heal`, from the actor to `target`, or from `target` to
 the actor with `incoming`. `trigger_spell` names the event's spell; `hit_mask` (default 1, normal),
-`spell_type_mask` (default damage, or heal) and `phase_mask` (default 2, hit) set the remaining event masks. Assert
+`spell_type_mask` (default damage, or heal) and `phase_mask` (default 2, hit) set the remaining event masks.
+`attack_type` (0 main hand, the default, 1 off hand, 2 ranged) sets the damage event's weapon attack type, as a
+swing of that hand or a spell of that attack type reports it. `item` (an item entry the actor holds) selects the
+aura instance whose cast item it is, for a spell that two weapons each apply. Assert
 a window around the expected chance; 40000 trials put six standard deviations inside 1.5 points.
+Each trial starts a new damage event for the Runemaster weapon engravings, which draw one engraving per event from
+no hand. `aura_proc_pair_rate` takes the same fields plus `other_spell` (a second aura on the actor) and
+`other_item`, runs both auras' proc decisions on each trial's event, and reports the percentage of trials whose
+`outcome` is `first` (only `spell` procs), `second` (only `other_spell`), `both` or `none`.
 Spell queries require `spell` and submit nothing: `spell_modifier` applies the player's native spell modifiers for
 `op` (`SpellModOp`) to the number `base`; `spell_effect_value` (optional `effect`) returns the effect's value as the
 player would cast it, including module base-value hooks, but before aura script `DoEffectCalcAmount` hooks;

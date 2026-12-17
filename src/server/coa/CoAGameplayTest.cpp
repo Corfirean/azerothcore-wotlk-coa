@@ -21,6 +21,7 @@
 #include "AscensionPersonalBank.h"
 #include "AscensionPingConfig.h"
 #include "AscensionQuestLog.h"
+#include "AscensionRunemasterBrand.h"
 #include "AscensionSpecialization.h"
 #include "AscensionVanityOwnership.h"
 #include "AscensionVoidPortal.h"
@@ -5141,6 +5142,10 @@ private:
         }
         if (metric == "distance")
             return unit->GetExactDist2d(GetUnit(step.get<std::string>("target")));
+        if (metric == "target_facing_offset")
+            return std::fabs(Position::NormalizeOrientation(
+                unit->GetRelativeAngle(GetUnit(step.get<std::string>("target"))) + float(M_PI)) - float(M_PI))
+                * 180.0 / M_PI;
         if (metric == "threat_per_damage")
         {
             Creature* creature = unit->ToCreature();
@@ -5214,11 +5219,32 @@ private:
             Require(entry != nullptr, "Spell has no proc entry");
             return double(entry->Cooldown.count());
         }
-        if (metric == "aura_proc_rate")
+        if (metric == "aura_proc_rate" || metric == "aura_proc_pair_rate")
         {
-            Aura* aura = unit->GetAura(spell);
-            Require(aura != nullptr, "aura_proc_rate needs the aura on the actor");
+            auto const procAura = [&](uint32 auraSpell, char const* itemField) -> Aura*
+            {
+                ObjectGuid castItem;
+                if (auto const weapon = step.get_optional<uint32>(itemField))
+                {
+                    Player* holder = unit->ToPlayer();
+                    Item* item = holder ? holder->GetItemByEntry(*weapon) : nullptr;
+                    Require(item != nullptr, metric + " " + itemField + " is missing");
+                    castItem = item->GetGUID();
+                }
+                Aura* found = unit->GetAura(auraSpell, ObjectGuid::Empty, castItem);
+                Require(found != nullptr, metric + " needs the aura on the actor");
+                return found;
+            };
+            Aura* aura = procAura(spell, "item");
             AuraApplication* application = aura->GetApplicationOfTarget(unit->GetGUID());
+            bool const pairMetric = metric == "aura_proc_pair_rate";
+            Aura* otherAura = pairMetric ? procAura(step.get<uint32>("other_spell"), "other_item") : nullptr;
+            Require(otherAura != aura, "aura_proc_pair_rate needs two different auras");
+            AuraApplication* otherApplication =
+                otherAura ? otherAura->GetApplicationOfTarget(unit->GetGUID()) : nullptr;
+            std::string const outcome = pairMetric ? step.get<std::string>("outcome") : "";
+            Require(!pairMetric || outcome == "first" || outcome == "second" || outcome == "both" || outcome == "none",
+                "aura_proc_pair_rate outcome must be first, second, both or none");
             Unit* other = GetUnit(step.get<std::string>("target"));
             bool const incoming = step.get<bool>("incoming", false);
             Unit* actor = incoming ? other : unit;
@@ -5233,7 +5259,11 @@ private:
             SpellSchoolMask const school = trigger ? trigger->GetSchoolMask() : SPELL_SCHOOL_MASK_NORMAL;
             DamageEffectType const damageType = (typeMask & PERIODIC_PROC_FLAG_MASK) ? DOT
                 : trigger ? SPELL_DIRECT_DAMAGE : DIRECT_DAMAGE;
-            DamageInfo damage(actor, victim, 1000, trigger, school, damageType);
+            uint32 const attackType = step.get<uint32>("attack_type", BASE_ATTACK);
+            Require(attackType < MAX_ATTACK, "aura_proc_rate attack_type must be 0, 1 or 2");
+            SpellNonMeleeDamage dealt(actor, victim, trigger, school);
+            dealt.damage = 1000;
+            DamageInfo damage(dealt, damageType, WeaponAttackType(attackType), uint32(PROC_HIT_NONE));
             HealInfo healing(actor, victim, 1000, trigger, school);
             healing.SetEffectiveHeal(1000);
             ProcEventInfo event(actor, victim, victim, typeMask,
@@ -5243,7 +5273,19 @@ private:
             TimePoint const now = GameTime::SteadyNow();
             uint32 procs = 0;
             for (uint32 trial = 0; trial < trials; ++trial)
-                procs += aura->GetProcEffectMask(application, event, now) != 0;
+            {
+                ForgetRunemasterEngravingDraws();
+                bool const first = aura->GetProcEffectMask(application, event, now) != 0;
+                if (!pairMetric)
+                {
+                    procs += first;
+                    continue;
+                }
+                bool const second = otherAura->GetProcEffectMask(otherApplication, event, now) != 0;
+                procs += outcome == "first" ? first && !second : outcome == "second" ? second && !first
+                    : outcome == "both" ? first && second : !first && !second;
+            }
+            ForgetRunemasterEngravingDraws();
             return 100.0 * procs / trials;
         }
         if (metric == "spell_damage_taken" || metric == "melee_damage_taken")
@@ -9525,6 +9567,24 @@ private:
         record.put("mutants_active", SpellModMutants::Count(player));
     }
 
+    void CompleteAchievement(Player* player, Tree const& step)
+    {
+        AchievementEntry const* achievement = sAchievementStore.LookupEntry(step.get<uint32>("achievement"));
+        Require(achievement != nullptr, "complete_achievement needs an achievement from Achievement.dbc");
+        if (!step.get<bool>("stored", false))
+        {
+            player->CompletedAchievement(achievement);
+            Require(player->HasAchieved(achievement->ID), "The achievement was not completed");
+            return;
+        }
+        Require(!player->HasAchieved(achievement->ID), "Stored fixture achievement is already completed");
+        CharacterDatabase.DirectExecute(
+            "INSERT INTO character_achievement (guid, achievement, date) VALUES ({}, {}, {})",
+            player->GetGUID().GetCounter(), achievement->ID, GameTime::GetGameTime().count());
+        Require(CharacterDatabase.Query("SELECT 1 FROM character_achievement WHERE guid = {} AND achievement = {}",
+            player->GetGUID().GetCounter(), achievement->ID) != nullptr, "The stored achievement was not written");
+    }
+
     void Act(Tree const& step, Tree& record)
     {
         std::string action = step.get<std::string>("action");
@@ -9671,12 +9731,35 @@ private:
             record.put("loot_items", loot.items.size());
             return;
         }
+        if (action == "complete_achievement")
+        {
+            CompleteAchievement(player, step);
+            return;
+        }
         if (auto const found = _actors.find(id); found != _actors.end())
             found->second.lastBuyOrdinal = found->second.packetOrdinal;
         uint32 spell = step.get<uint32>("spell", 0);
         if (action == "learn" || action == "unlearn" || action == "cast" || action == "cast_no_target" ||
             action == "cast_charm")
             Require(sSpellMgr->GetSpellInfo(spell) != nullptr, "Unknown spell: " + std::to_string(spell));
+        if (action == "auto_equip")
+        {
+            Item const* item = player->GetItemByEntry(step.get<uint32>("item"));
+            Require(item != nullptr && !item->IsEquipped(), "Auto-equip needs an owned, unequipped item");
+            WorldPacket packet(CMSG_AUTOEQUIP_ITEM, 2);
+            packet << uint8(item->GetBagSlot()) << uint8(item->GetSlot());
+            WorldPackets::Item::AutoEquipItem request(std::move(packet));
+            request.Read();
+            Require(request.SourceBag == item->GetBagSlot() && request.SourceSlot == item->GetSlot(),
+                "Auto-equip packet did not round-trip");
+            player->GetSession()->HandleAutoEquipItemOpcode(request);
+            std::string result = "not equipped";
+            for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
+                if (player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot) == item)
+                    result = "equipped in slot " + std::to_string(slot);
+            record.put("result", result);
+            return;
+        }
         if (action == "cast" && step.get<bool>("triggered", false))
         {
             Unit* target = step.get_optional<std::string>("target") ? GetUnit(step.get<std::string>("target")) : player;
