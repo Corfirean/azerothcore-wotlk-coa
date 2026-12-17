@@ -554,9 +554,9 @@ namespace CoAPortableProjection
                                 if (found->second->SpellIds[i])
                                     recordSpells.insert(found->second->SpellIds[i]);
                     std::set<uint32> recordHeld = engine.HeldSpells({ recordSpells.begin(), recordSpells.end() }, held);
-                    for (auto const& [button, action] : slot.Actions)
-                        if (engine.SpellHeldAnywhere(action, recordHeld, held) || heldSpells.count(action))
-                            hold.Buttons.push_back(button);
+                    for (auto const& button : slot.Actions)
+                        if (engine.SpellHeldAnywhere(button.Action, recordHeld, held) || heldSpells.count(button.Action))
+                            hold.Buttons.push_back(button.Button);
                 }
             }
             else if (kind == SettingKind::Build)
@@ -581,7 +581,7 @@ namespace CoAPortableProjection
                     hold.Kind = "bar";
                     for (std::size_t i = 0; i < v[0]; ++i)
                         if (v[2 * i + 2] && engine.SpellHeldAnywhere(v[2 * i + 2], heldSpells, heldEntries))
-                            hold.Buttons.push_back(v[2 * i + 1]);
+                            hold.Buttons.push_back(AscensionCoATalentState::SavedActionButton::ButtonIndex(v[2 * i + 1]));
                 }
             }
             if (!engine.Failure.empty())
