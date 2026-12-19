@@ -132,7 +132,9 @@ namespace
         std::string const name = Lower(dll);
         static std::set<std::string> const allowed = {
             "worldserver.exe", "kernel32.dll", "vcruntime140.dll", "vcruntime140_1.dll",
-            "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "msvcp140_atomic_wait.dll", "ws2_32.dll" };
+            "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "msvcp140_atomic_wait.dll", "ws2_32.dll",
+            // TLS: the OpenSSL DLLs beside worldserver.exe, already loaded by it, and the system certificate store.
+            "libssl-3-x64.dll", "libcrypto-3-x64.dll", "crypt32.dll" };
         return allowed.count(name) || name.rfind("api-ms-win-crt-", 0) == 0;
     }
 

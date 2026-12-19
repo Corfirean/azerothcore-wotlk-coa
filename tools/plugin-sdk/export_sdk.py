@@ -87,6 +87,23 @@ def find_file(build, names):
     return None
 
 
+def openssl_import_libs(cache_text):
+    """libssl.lib and libcrypto.lib the host was configured with, from CMakeCache.txt. Only import libraries:
+    a plugin has to use the OpenSSL DLLs beside worldserver.exe, not a second copy linked into itself."""
+    found = {}
+    for value in re.findall(r'^[A-Z_]+:FILEPATH=(.+)$', cache_text, re.M):
+        name = os.path.basename(value.strip().replace('\\', '/')).lower()
+        if name in ('libssl.lib', 'libcrypto.lib') and os.path.isfile(value.strip()):
+            found.setdefault(name, value.strip())
+    for name in ('libssl.lib', 'libcrypto.lib'):
+        if name not in found:
+            raise SystemExit('missing OpenSSL import library ' + name)
+        with open(found[name], 'rb') as f:
+            if not re.search(rb'lib(ssl|crypto)-[0-9][^\0]*\.dll', f.read()):
+                raise SystemExit(found[name] + ' is not an import library')
+    return [found['libssl.lib'], found['libcrypto.lib']]
+
+
 def clean_linux_flags(raw_flags):
     flags, skip_next = [], False
     for f in raw_flags:
@@ -207,6 +224,9 @@ def main():
                 raise SystemExit('missing ' + name)
             shutil.copy2(found, os.path.join(sdk, 'lib', name))
             libs.append('lib/' + name)
+        with open(os.path.join(build, 'CMakeCache.txt'), encoding='utf-8', errors='replace') as f:
+            for found in openssl_import_libs(f.read()):
+                shutil.copy2(found, os.path.join(sdk, 'lib', os.path.basename(found).lower()))
         extra = {
             'platform': 'windows-x86_64',
             'worldserverLibSha256': hashlib.sha256(open(os.path.join(sdk, 'lib', 'worldserver.lib'), 'rb').read()).hexdigest(),
@@ -237,6 +257,13 @@ def main():
         f.write('    INTERFACE_COMPILE_OPTIONS "%s"\n' % cm(flags))
         f.write('    INTERFACE_LINK_LIBRARIES "${_coa_libs}")\n')
         f.write('endif()\n')
+        if not linux:
+            # For plugins that need TLS. The build image provides the same package on Linux.
+            f.write('if(NOT TARGET CoA::OpenSSL)\n')
+            f.write('  add_library(CoA::OpenSSL INTERFACE IMPORTED)\n')
+            f.write('  set_target_properties(CoA::OpenSSL PROPERTIES INTERFACE_LINK_LIBRARIES\n')
+            f.write('    "${COA_SDK_ROOT}/lib/libssl.lib;${COA_SDK_ROOT}/lib/libcrypto.lib")\n')
+            f.write('endif()\n')
         f.write('function(coa_add_plugin name)\n')
         f.write('  add_library(${name} SHARED ${ARGN})\n')
         f.write('  target_link_libraries(${name} PRIVATE CoA::PluginSDK)\n')

@@ -174,7 +174,9 @@ namespace Acore::Plugins::Elf
     {
         static char const* const allowed[] = {
             "libstdc++.so.6", "libm.so.6", "libgcc_s.so.1", "libc.so.6", "ld-linux-x86-64.so.2",
-            "libpthread.so.0", "libdl.so.2", "librt.so.1" };
+            "libpthread.so.0", "libdl.so.2", "librt.so.1",
+            // The OpenSSL worldserver itself runs with.
+            "libssl.so.3", "libcrypto.so.3" };
         return std::any_of(std::begin(allowed), std::end(allowed), [&](char const* a) { return soname == a; });
     }
 }

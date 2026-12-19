@@ -68,10 +68,18 @@ function(ConfigureALEModule moduleName)
       -DWOTLK)
 endfunction()
 
+# Optional modules a plugin host ships as DLLs: linking them in as well would register their scripts
+# twice and leave the owner unable to remove them.
+set(COA_PLUGIN_MODULES mod-ah-bot-plus mod-npc-enchanter mod-pbc mod-TimeIsTime)
+
 # Set the MODULES_${SOURCE_MODULE} variables from the
 # variables set above
 foreach(SOURCE_MODULE ${MODULES_MODULE_LIST})
   ModuleNameToVariable(${SOURCE_MODULE} MODULE_MODULE_VARIABLE)
+
+  if(COA_PLUGIN_HOST AND SOURCE_MODULE IN_LIST COA_PLUGIN_MODULES)
+    set(${MODULE_MODULE_VARIABLE} "disabled")
+  endif()
 
   if(${MODULE_MODULE_VARIABLE} STREQUAL "default")
     set(${MODULE_MODULE_VARIABLE} ${MODULES_DEFAULT_LINKAGE})
