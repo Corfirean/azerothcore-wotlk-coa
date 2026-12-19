@@ -88,8 +88,6 @@ def find_file(build, names):
 
 
 def openssl_import_libs(cache_text):
-    """libssl.lib and libcrypto.lib the host was configured with, from CMakeCache.txt. Only import libraries:
-    a plugin has to use the OpenSSL DLLs beside worldserver.exe, not a second copy linked into itself."""
     found = {}
     for value in re.findall(r'^[A-Z_]+:FILEPATH=(.+)$', cache_text, re.M):
         name = os.path.basename(value.strip().replace('\\', '/')).lower()
@@ -258,7 +256,6 @@ def main():
         f.write('    INTERFACE_LINK_LIBRARIES "${_coa_libs}")\n')
         f.write('endif()\n')
         if not linux:
-            # For plugins that need TLS. The build image provides the same package on Linux.
             f.write('if(NOT TARGET CoA::OpenSSL)\n')
             f.write('  add_library(CoA::OpenSSL INTERFACE IMPORTED)\n')
             f.write('  set_target_properties(CoA::OpenSSL PROPERTIES INTERFACE_LINK_LIBRARIES\n')

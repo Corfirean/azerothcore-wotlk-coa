@@ -1,4 +1,3 @@
-"""python -I test_export_sdk.py: which OpenSSL libraries the Windows SDK takes."""
 import os
 import sys
 import tempfile
