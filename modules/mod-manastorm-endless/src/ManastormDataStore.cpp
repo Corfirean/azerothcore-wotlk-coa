@@ -2409,7 +2409,7 @@ bool ManastormDataStore::LoadAffixPolicies()
 
 bool ManastormDataStore::LoadScalingCurve(bool endgame)
 {
-    char const* table = endgame ? "manastorm_Endgame_scaling_curve" : "manastorm_scaling_curve";
+    char const* table = endgame ? "manastorm_endgame_scaling_curve" : "manastorm_scaling_curve";
     auto& curve = endgame ? _endgameScalingCurve : _scalingCurve;
     QueryResult countResult = WorldDatabase.Query(
         "SELECT COUNT(*) FROM `{}`", table);
@@ -2482,7 +2482,7 @@ bool ManastormDataStore::LoadScalingCurve(bool endgame)
 
 bool ManastormDataStore::LoadGroupScaling(bool endgame)
 {
-    char const* table = endgame ? "manastorm_Endgame_group_scaling" : "manastorm_group_scaling";
+    char const* table = endgame ? "manastorm_endgame_group_scaling" : "manastorm_group_scaling";
     auto& ranges = endgame ? _endgameGroupScalingRanges : _groupScalingRanges;
     QueryResult countResult = WorldDatabase.Query(
         "SELECT COUNT(*) FROM `{}`", table);
