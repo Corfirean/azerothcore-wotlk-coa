@@ -946,6 +946,12 @@ boundary check. Review the SQL diff to confirm it contains only authorized files
 in pending directories. Leave this option unset for ordinary tasks. On the pull request, a maintainer's
 `sql-change-authorized` label covers the same exception in CI; the label does not grant SQL authorization.
 
+### Reserved id ranges
+
+The same check fails when an added SQL, C++ or header line holds a whole number from the ranges in
+`.agents/rules/reserved-id-ranges.md`; its `reserved_ids` list names the path, line and id. No option or label
+lifts this: move the change to free ids.
+
 ## Coverage boundaries
 
 Gameplay scenarios run real game objects, handlers and character loading through socketless sessions. They do

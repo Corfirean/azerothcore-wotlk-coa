@@ -1,5 +1,6 @@
 /* Copyright (C) 2016+ AzerothCore, GNU AGPL v3. */
 #include "AscensionPooledVitality.h"
+#include "AscensionSmartHeal.h"
 #include "AscensionSpecialization.h"
 #include "Containers.h"
 #include "ObjectAccessor.h"
@@ -46,7 +47,7 @@ enum BloodmageSecondarySpells : uint32
     SPELL_NIGHT_HUNTER = 704659,
     SPELL_BLOOD_FEAST_RESTORE = 706608,
     SPELL_ROTCLAW = 804197,
-    SPELL_ROTCLAW_ENERGIZE = 805352,
+    SPELL_ROTCLAW_ENERGIZE = 522124,
     SPELL_LUNGE = 500126,
     SPELL_LUNGE_ENERGIZE = 804864,
     SPELL_BLOOD_THIRST = 706613,
@@ -1060,47 +1061,11 @@ class spell_ascension_bloodmage_dark_liturgy : public SpellScript
             return;
         }
 
-        Unit* primary = GetExplTargetUnit();
-        bool hasPrimary = false;
-        std::vector<WorldObject*> players;
-        std::vector<WorldObject*> others;
+        AscensionSmartHeal::SelectTargets(targets, maxTargets, AscensionSmartHeal::TieBreak::Random,
+            GetExplTargetUnit());
         for (WorldObject* obj : targets)
-        {
-            if (!obj)
-                continue;
-            if (primary && obj == primary)
-            {
-                hasPrimary = true;
-                continue;
-            }
-            if (obj->IsPlayer())
-                players.push_back(obj);
-            else
-                others.push_back(obj);
-        }
-
-        Acore::Containers::RandomShuffle(players);
-        Acore::Containers::RandomShuffle(others);
-
-        std::list<WorldObject*> chosen;
-        if (hasPrimary && maxTargets > 0)
-            chosen.push_back(primary);
-        for (WorldObject* obj : players)
-        {
-            if (chosen.size() >= maxTargets)
-                break;
-            chosen.push_back(obj);
-        }
-        for (WorldObject* obj : others)
-        {
-            if (chosen.size() >= maxTargets)
-                break;
-            chosen.push_back(obj);
-        }
-
-        for (WorldObject* obj : chosen)
-            _selectedGuids.insert(obj->GetGUID());
-        targets = std::move(chosen);
+            if (obj)
+                _selectedGuids.insert(obj->GetGUID());
     }
 
     void Register() override

@@ -272,6 +272,7 @@
     "src/server/coa/AscensionSkillcardProcRules.h",
     "src/server/coa/AscensionSpecLoot.cpp",
     "src/server/coa/AscensionSpecLoot.h",
+    "src/server/coa/AscensionSpecLootScripts.cpp",
     "src/server/coa/AscensionSpecialization.h",
     "src/server/coa/AscensionSpellProgressionData.h",
     "src/server/coa/AscensionStockCoefficientData.h",
@@ -532,6 +533,11 @@
     "src/server/coa/EsteriaRacials/snagtooth_racials.cpp": "custom race racial spell scripts",
     "src/server/coa/EsteriaRacials/titan_aegis.cpp": "custom race racial spell scripts",
     "src/server/coa/EsteriaRacials/tsq_racials.cpp": "custom race racial spell scripts",
-    "src/server/coa/EsteriaRacials/venthyr_racials.cpp": "custom race racial spell scripts"
+    "src/server/coa/EsteriaRacials/venthyr_racials.cpp": "custom race racial spell scripts",
+    "src/server/coa/RealIdCore.cpp": "Real ID account friends: storage, presence and whispers; no class mechanics",
+    "src/server/coa/RealIdCore.h": "Real ID account friends: storage, presence and whispers; no class mechanics",
+    "src/server/coa/RealIdFriends.cpp": "Real ID account friends: storage, presence and whispers; no class mechanics",
+    "src/server/coa/RealIdFriends.h": "Real ID account friends: storage, presence and whispers; no class mechanics",
+    "src/server/coa/RealIdFriendsScripts.cpp": "Real ID account friends: opcode and hook wiring; no class mechanics"
   }
 }
