@@ -1316,7 +1316,7 @@ public:
             ownedTalentSpells.insert(id);
       }
 
-    auto currentGrantAllows = [player, cls, &access, &accessIndexes, &racialSpells, &allowedBaselineSpells,
+    auto currentGrantAllows = [player, cls, activeSpec, &access, &accessIndexes, &racialSpells, &allowedBaselineSpells,
                                &allowedClassSpells, &ownedTalentSpells](uint32 spellId)
     {
       if (!CanGrantAscensionRacialSpell(player, spellId))
