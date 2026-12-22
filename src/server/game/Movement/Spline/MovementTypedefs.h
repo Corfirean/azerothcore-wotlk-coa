@@ -70,7 +70,7 @@ namespace Movement
 
     typedef counter<uint32, 0xFFFFFFFF> UInt32Counter;
 
-    extern double gravity;
+    AC_GAME_API extern double gravity;
     extern UInt32Counter splineIdGen;
 }
 
