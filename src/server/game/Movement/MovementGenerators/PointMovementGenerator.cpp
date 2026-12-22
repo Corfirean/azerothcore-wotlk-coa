@@ -111,13 +111,15 @@ void PointMovementGenerator<T>::DoInitialize(T* unit)
         }
 
         // Xinef: fix strange client visual bug, moving on z coordinate only switches orientation by 180 degrees (visual only)
-        if (G3D::fuzzyEq(unit->GetPositionX(), i_x) && G3D::fuzzyEq(unit->GetPositionY(), i_y))
+        // The 0.2 yd nudge is not pathed: away from the navmesh the path would snap onto another floor (#16095).
+        _nudged = G3D::fuzzyEq(unit->GetPositionX(), i_x) && G3D::fuzzyEq(unit->GetPositionY(), i_y);
+        if (_nudged)
         {
             i_x += 0.2f * cos(unit->GetOrientation());
             i_y += 0.2f * std::sin(unit->GetOrientation());
         }
 
-        init.MoveTo(i_x, i_y, i_z, true);
+        init.MoveTo(i_x, i_y, i_z, !_nudged);
     }
     if (speed > 0.0f)
         init.SetVelocity(speed);
@@ -252,7 +254,7 @@ bool PointMovementGenerator<T>::DoUpdate(T* unit, uint32 diff)
                         unit->StopMoving();
                         return false;
                     }
-                    init.MoveTo(i_x, i_y, i_z, true);
+                    init.MoveTo(i_x, i_y, i_z, !_nudged);
                 }
             }
         }
@@ -266,7 +268,7 @@ bool PointMovementGenerator<T>::DoUpdate(T* unit, uint32 diff)
                 unit->StopMoving();
                 return false;
             }
-            init.MoveTo(i_x, i_y, i_z, true);
+            init.MoveTo(i_x, i_y, i_z, !_nudged);
         }
 
         if (speed > 0.0f) // Default value for point motion type is 0.0, if 0.0 spline will use GetSpeed on unit

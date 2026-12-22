@@ -110,5 +110,9 @@ void HandleAscensionClassMechanics26To32SuccessfulInterrupt(Spell* spell,
         spell->GetSpellInfo()->Id != SPELL_PRIMALIST_CAVE_IN)
         return;
 
+    uint32 const spec = GetAscensionActiveSpecialization(player);
+    if (spec == 58 || spec == 60)
+        return;
+
     GrantAscensionPrimalistEarthshaping(player);
 }
