@@ -1219,15 +1219,20 @@ public:
         return instance;
     }
 
+    static ProgressionTables& ProgressionTablesStorage()
+    {
+        static ProgressionTables tables;
+        return tables;
+    }
+
     static ProgressionTables const& GetProgressionTables()
     {
-        static ProgressionTables const tables = BuildProgressionTables();
-        return tables;
+        return ProgressionTablesStorage();
     }
 
     void WarmupProgressionTables() const
     {
-        (void)GetProgressionTables();
+        ProgressionTablesStorage() = BuildProgressionTables();
     }
 
     static ClassProgressionIndex const* ClassIndex(uint8 classId)
