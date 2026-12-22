@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "name": "A level 10 Stormbringer's first specialization save grants its signature talent",
+  "contract": "coa-server-manager #274: choosing Lightning (ChrSpecs 15) at level 10 uploads signature entry 29138 (Body of Lightning 500041, ChrSpecs signature spell) and identity entry 4013 (Electrocutioner 92096), which CharacterAdvancement.dbc chains on 29138. Both are priced or chained through the class talent index, so an index built from an empty catalog refuses the save with CA_UPDATE_ENTRIES_NOT_TRAVERSIBLE.",
+  "timeout_ms": 60000,
+  "players": [
+    {"id": "storm", "race": 1, "class": 16, "level": 10}
+  ],
+  "steps": [
+    {"action": "wait", "label": "Let login hooks and class synchronisation settle", "ms": 5000},
+    {"action": "assert", "label": "Body of Lightning is not known before the save", "actor": "storm", "metric": "knows_spell", "spell": 500041, "equals": 0},
+    {"action": "specialization", "label": "First Lightning save", "actor": "storm", "id": 15},
+    {"action": "assert", "label": "Body of Lightning is granted", "actor": "storm", "metric": "knows_spell", "spell": 500041, "equals": 1, "within_ms": 3000},
+    {"action": "assert", "label": "Electrocutioner is granted", "actor": "storm", "metric": "knows_spell", "spell": 92096, "equals": 1, "within_ms": 3000}
+  ]
+}
